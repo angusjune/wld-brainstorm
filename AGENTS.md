@@ -18,8 +18,3 @@ This repo is for developing `wld-brainstorm` plugin.
 
 - **Use Chinese on user-facing copy**: use Chinese in @site, `skills/brainstorm/README.md`, `skills/brainstorm/profile/README.md`, etc.
 - **Shared machinery is product-neutral**: nothing outside `profile/` may name a product; nothing outside `profile/` and `platforms/` may assume a platform
-
-## ADRs and glossary
-
-@CONTEXT.md
-@docs/adr/
