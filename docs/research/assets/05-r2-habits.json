@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "_comment": "What production does today, stated with its values. Each is a habit a brainstorm option may be dealt to break. This file stores no directions: how a habit gets broken is invented per run.",
+  "identity": [
+    "Light mode only.",
+    "Colours come only from the profile's CSS variables; neutral black or white alpha is allowed for shadows and hairlines.",
+    "Gold stays at control size: a button, a check mark, a radio. Never a gold field, band or large gold shape.",
+    "Currency amounts use the profile number font.",
+    "Copy is unchanged: no added descriptions, helper lines, tables or explanations. Fewer words than production is good.",
+    "One primary action per screen; every tap target at least 44px.",
+    "Every required rate, legal and disclosure text stays."
+  ],
+  "habits": [
+    { "id": "amount-ceiling", "axis": "typography", "habit": "The largest text on any screen is the currency amount at 44px, weight 500." },
+    { "id": "opacity-hierarchy", "axis": "typography", "habit": "Reading order is made by three opacities of black (0.9 / 0.5 / 0.35) on text that is all 14-16px." },
+    { "id": "top-stacked", "axis": "spacing", "habit": "Content starts under the navbar and stacks downward; whatever space is left collects as one empty band at the bottom." },
+    { "id": "even-margins", "axis": "spacing", "habit": "Everything sits inside 20px page margins with 12px gaps between sections, so every block is the same width." },
+    { "id": "flat-options", "axis": "grouping", "habit": "Choices are laid out flat: rows in a list or cards side by side, every choice fully visible at once." },
+    { "id": "label-left-value-right", "axis": "grouping", "habit": "Every row puts its label at the left edge and its value or control at the right edge." },
+    { "id": "white-cards", "axis": "surface", "habit": "Content sits in white cards with a 12px radius on a #F5F5F5 page." },
+    { "id": "rectangles-only", "axis": "surface", "habit": "Every container and row is a rounded rectangle." },
+    { "id": "selected-by-mark", "axis": "emphasis", "habit": "A selected choice looks the same as an unselected one except for a 20px gold check at its right edge." },
+    { "id": "small-centred-action", "axis": "emphasis", "habit": "The primary action is a compact gold pill, about 120px wide, centred below the content." }
+  ]
+}

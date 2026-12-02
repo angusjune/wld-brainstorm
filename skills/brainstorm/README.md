@@ -1,6 +1,6 @@
 # Brainstorm 设计 Skill
 
-用于移动端界面头脑风暴：澄清需求、生成并比较三种方向，并通过本地预览与点选批注持续迭代；选定方向后可交给产品档案声明的后续分支。
+用于移动端界面头脑风暴：澄清需求、默认生成并比较两种方向（按需可扩展至最多 4 种），并通过本地预览与点选批注持续迭代；选定方向后可交给产品档案声明的后续分支。
 
 Skill 内置一份可直接运行的产品档案。项目根目录存在 `wld-design-profile/` 时优先使用该工作区档案，否则使用内置 `profile/`；一次运行始终只使用一份档案，不会混合两者。
 
@@ -37,10 +37,10 @@ brainstorm/
 
 1. `scripts/serve-preview.cjs` 创建 `wld-design-brainstorms/<时间戳>-<run-label>/`，返回本次运行、档案诊断和预览 URL。
 2. `scripts/workflow.mjs` 的 `prepare` 命令为当前 stage 生成隔离的 worker brief、分角色上下文与可编辑 fragments；两种生成方式都包含档案的设计语言、方案发散方法和完整生产页面语料，并提供档案内可选的视觉参考图。
-3. Agent 先确定三个方向的假设与构图，再编辑 brief 声明的 fragments；`assemble` 使用 `assets/page-template.html` 确定性组装完整 HTML。
-4. `validate` 检查页面壳、必需文案与资源、CSS 变量、产品 QA 和浏览器布局。Agent 根据截图评审方案差异、整屏构图和元素细节，必要时修稿一次，保留修改前后的截图；DOM 差异只作诊断。
+3. Agent 默认生成三个方案的混合方案集：前两个方案从 archetype 目录中滚出，各自保持生产页面原样，只加一个不同的常规引导手段（气泡、标签或提示条）指向本次需求关注的内容，可直接落地；第三个方案是实验方向，为当前页面即时构思——先写出页面的「一秒信息」，再为它定一个有形的物件、它为什么能表达这条信息，以及它打破的一个生产惯例和具体数值，并避开本项目以往已展示过的方向。构思结果只随本次运行保存，不进入 skill 或产品档案。用户只想要保守、贴近生产的方案，或想比较不同的任务结构时，全部方案改用按种子滚动的 archetype 目录（支持 `--register safer|bolder` 与 `--reroll` 排除已展示方向）。每个方案由一个独立 worker 并行制作：它只编辑自己的页面 fragment 与 `.option-N.css`，并用 `look` 命令单独渲染自己的方案、查看 2 倍截图后再修改，反复 3–5 次；`assemble` 使用 `assets/page-template.html` 确定性组装完整 HTML。
+4. `validate` 检查页面壳、必需文案与资源、各方案样式作用域、CSS 变量、产品 QA、浏览器布局与计算样式工艺规则（嵌套卡片、对比度、字号层级、均质间距、触控热区），并生成带标注截图与无 caption 盲拍图。独立只读评审子 Agent 先基于盲拍图给出结构化结论与 `keep` 约束，必要时修稿一次，保留修改前后的截图；DOM 差异只作诊断。
 5. 用户选择方案后，`select` 写入紧凑 handoff；Brainstorm 到此停止扩展页面或流程。
-6. 用户可继续修改同一组三方案，或选择产品档案声明的后续分支。
+6. 用户可继续修改同一组方案，或选择产品档案声明的后续分支。
 
 预览页右下角可开启点选批注。Agent 修改 fragments、重新组装和验证后，再通过 `scripts/acknowledge-annotations.cjs` 确认本轮实际读取的批注。
 
@@ -49,7 +49,7 @@ brainstorm/
 把整个 `skills/brainstorm/` 目录复制到 Codex skills 目录，然后调用：
 
 ```text
-$brainstorm 为当前移动端页面探索三种不同的信息层级方案
+$brainstorm 为当前移动端页面探索两种不同的信息层级方案
 ```
 
 若项目需要自己的档案，使用同级 `setup-profile` Skill 创建或增量维护项目根目录的 `wld-design-profile/`。工作区档案存在但不完整时，预览服务会返回诊断并尽力运行；只有当前任务无法完成时，才显式使用 `--use-bundled-profile`。

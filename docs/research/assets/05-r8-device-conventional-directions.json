@@ -1,0 +1,53 @@
+{
+  "message": "You can still borrow ¥55000 and 借钱 is the first thing to hand; right beside it, this period's ¥537.20 falls due on 9月16日.",
+  "directions": [
+    {
+      "id": "day-ruler",
+      "name": "Month ruler with flag",
+      "object": "A flat ruler engraved with the month's 30 days, with one small flag planted on day 16 that carries the due date and amount.",
+      "reason": "It says the message because the due day becomes a place on a scale the eye finds without reading, while the credit and the 借钱 circle above it stay exactly as large and as loud as production has them.",
+      "breaks": "Production states the due day as 5 characters of 14px text inside a row that looks like every other row. Here the day is a position: the ruler runs 100% of the loan group's width, carries 30 ticks, and exactly 1 of them holds a flag that stands 3 times the height of a long tick.",
+      "moves": [
+        "Draw the ruler as one white strip about 44px tall with a 0.5px edge and var(--wld-shadow-card); it replaces the due row of the loan group and nothing else.",
+        "Engrave 30 ticks along one long edge in var(--wld-info-500): every 5th tick is twice as long and numbered (5, 10, 15, 20, 25, 30) at 10px in 0.35 black; the other 24 ticks are short and unnumbered.",
+        "Plant one flag on tick 16: a thin stem and a small pennant filled with var(--wld-header-bg), holding 9月16日应还 and ¥537.20 in white at 14px, the amount semibold. It is the only navy thing on the screen.",
+        "Keep 提前还清借款 · 1 笔 as a production-size row in the same loan group as the ruler, joined to it by the group's 0.5px divider, with its chevron.",
+        "Leave 预估可借, ¥55000, 总额度 ¥60000 and the 84px gold 借钱 circle at production size, outside the ruler and not touching it.",
+        "The ticks live only on the ruler's edge; the page behind stays plain white."
+      ],
+      "avoid": "A progress bar filled up to day 16 or any days-left count (it reads as a countdown), a calendar grid, or ticks and dots spilling off the ruler onto the page."
+    },
+    {
+      "id": "sliding-puck",
+      "name": "Track with sliding puck",
+      "object": "One recessed capsule-shaped track holding borrowing and the loan side by side, with a raised white puck that rests on the borrowing side and slides across on a tap.",
+      "reason": "It says the message because both facts sit in one object at the same moment, and the raised side, the one that looks pressable, is borrowing by default, with the due amount and day readable in the well next to it.",
+      "breaks": "Production stacks borrowing and the loan in 1 centred column, the loan a separate card underneath. Here they share 1 track side by side, split 62:38 in favour of borrowing, and a tap moves the puck so the split becomes 38:62.",
+      "moves": [
+        "Draw the track as a single recessed well the full content width with a 24px radius, a faint cool blue-white tint and a soft inner shadow along its upper edge; this is the one tinted surface on the screen.",
+        "The puck is white, raised with var(--wld-shadow-card), inset 6px from the track on 3 sides, and covers 62% of the track's width. It holds 预估可借, ¥55000 at 44px, 总额度 ¥60000 and the gold 借钱 circle at production size.",
+        "The uncovered 38% is the loan's well, flat and recessed: 9月16日应还 over ¥537.20, both 14px with the amount semibold, plus a 6px dot in var(--wld-info-500) beside the date as its marker.",
+        "On a tap of the loan's well the puck slides across to cover 62% on that side and shows the loan group in full: 9月16日应还 ¥537.20 and 提前还清借款 · 1 笔 as two production-size rows with chevrons and a 0.5px divider.",
+        "With the puck on the loan side, the borrowing well shows 预估可借 ¥55000 at 14px and keeps a small gold 借钱 pill (the size used on the dual-offer cards), so borrowing is never hidden. A tap on that well slides the puck back.",
+        "借钱 never touches the loan's side of the track, and 提前还清借款 never appears on the borrowing side."
+      ],
+      "avoid": "A small segmented control or tab switcher above a card, two equal 50:50 cards, or a track left as a plain grey block."
+    },
+    {
+      "id": "hinged-leaves",
+      "name": "Open hinged case",
+      "object": "A hinged case standing open: an upright leaf that faces the viewer and holds borrowing, and a second leaf lying flat in front of it, tilted away in perspective, that holds the loan, the two joined by a drawn hinge.",
+      "reason": "It says the message because the leaf standing up and facing you is what you can do now, borrow, and the leaf lying in front of it is what this loan asks next, both in view at once and plainly two halves of one thing.",
+      "breaks": "Production draws every surface flat and face-on, 0° of tilt anywhere. Here exactly 1 surface is tilted back about 40° in perspective, so its far edge is 86% the width of its near edge and its apparent depth is 45% of the upright leaf's height.",
+      "moves": [
+        "Upright leaf: white, 16px radius, 0.5px edge, var(--wld-shadow-card), drawn face-on with a 3px visible thickness along its lower edge. It holds 预估可借, ¥55000, 总额度 ¥60000 and the 84px gold 借钱 circle at production size.",
+        "Hinge: where the two leaves meet, 3 short knuckles in var(--wld-header-bg), each about 28px wide and 5px tall, evenly spaced along the shared edge.",
+        "Flat leaf: the same width as the upright leaf at the hinge, tilted so it reads as lying on a table, with a faint cool blue-white tint (the one tinted surface) and a soft contact shadow under its near edge only.",
+        "The flat leaf holds the whole loan group: 9月16日应还 ¥537.20 and 提前还清借款 · 1 笔 as two rows with chevrons and a 0.5px divider; keep the text at least 14px as rendered, with the due amount semibold and a 6px var(--wld-info-500) dot beside the date.",
+        "A tap on the flat leaf swings it up to face-on and lays the upright leaf back at the same 40°; a tap on the laid-back leaf swaps them again. 借钱 stays tappable in both states.",
+        "借钱 stays on its own leaf and does not touch the hinge or the loan's leaf."
+      ],
+      "avoid": "Two flat stacked cards with a decorative line between them, a tilt so slight it reads as a rendering error, or a second tilted or skewed surface anywhere else."
+    }
+  ]
+}

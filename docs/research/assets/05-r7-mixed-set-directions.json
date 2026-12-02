@@ -1,0 +1,53 @@
+{
+  "message": "You can still borrow ¥55000 and 借钱 is right here; beside it, ¥537.20 is due on 9月16日.",
+  "directions": [
+    {
+      "id": "limit-ring",
+      "name": "额度圆环",
+      "object": "A dial bezel: one thin ring that is the whole 总额度 ¥60000, split into a long gold arc (still available) and a short blue arc (borrowed), with the credit figures and the 借钱 circle sitting inside it and a small white tag clipped onto the blue arc carrying the loan.",
+      "reason": "It says the message because the ring is the limit itself: nearly all of it is still open and encloses 借钱, and the one short arc that is taken is exactly where the date and amount due are attached, so available and due are read as two parts of one thing.",
+      "breaks": "Production states the relation between ¥55000 and 总额度 ¥60000 as two lines of text; here it is drawn as a ring 280px across (75% of the 375px frame) with a 10px track, the borrowed 5000 as a 30° arc (5000/60000 of 360°) and the available 55000 as the remaining 330°.",
+      "moves": [
+        "Draw the ring as inline SVG, 280px diameter, 10px stroke, round caps, a 3° gap at each of the 2 joins between the arcs.",
+        "Available arc: gradient from --wld-theme-300 to --wld-theme-500. Borrowed arc: --wld-info-500. The page stays white with the home dot-matrix texture; no fill inside the ring.",
+        "Inside the ring keep 预估可借, ¥55000 (44px, weight 500), 总额度 ¥60000 and the 84px gold 借钱 circle, all at production size; the circle sits inside the ring and never on the track.",
+        "The loan tag is one white 12px-radius tag with --wld-shadow-elevated, no wider than 200px, overlapping the blue arc by about 12px and marked with an 8px --wld-info-500 dot where it meets the arc. It holds both loan rows (9月16日应还 ¥537.20 and 提前还清借款 1 笔, each with its chevron) at 14px with a 0.5px divider.",
+        "Keep at least 24px of clear space between the tag and the 借钱 circle so the tag reads as belonging to the blue arc only.",
+        "Tap on the blue arc or the tag: the blue arc thickens from 10px to 14px and the tag lifts 2px (200ms), then settles back on a second tap."
+      ],
+      "avoid": "A thin decorative circle around the button alone, a gold-filled disc, or a speedometer with needle, ticks or a score; the two arcs must be the limit and nothing else."
+    },
+    {
+      "id": "printed-slip",
+      "name": "出票小票",
+      "object": "A narrow paper slip half-fed out of a thin dark slot, like a receipt leaving a printer: white paper warming to peach at one corner, a pinked zigzag free end, and a dashed tear line that separates the amount due from a short stub.",
+      "reason": "It says the message because a slip is what a borrowing leaves behind: it is a separate piece of paper with one date and one total on it, so what is due is read as its own finished document while 预估可借 and the 借钱 circle stay untouched as the only live control.",
+      "breaks": "Production gives the amount due the same 14px as its label and makes it share a 315px-wide grey card with another row; here ¥537.20 is the slip's total line at 28px (2x), alone on its line, on a slip 176px wide (47% of the frame) and at least 220px long (1.25 times its width or more).",
+      "moves": [
+        "Slot: a bar 200px wide and 4px high with fully rounded ends in --wld-header-bg, with a 6px soft shadow falling onto the slip so the paper reads as coming out from behind it.",
+        "Slip: 176px wide, white fading to a faint warm peach in one free corner (as on the production offer cards), --wld-shadow-card, square at the slot end, and a zigzag free end cut with clip-path in 8px teeth. Tint the page a cool blue-white (#F6F8FA fading to white) so the white paper has an edge.",
+        "On the slip: 9月16日应还 at 14px in --wld-text-secondary, then ¥537.20 at 28px in --wld-font-number weight 500 with its chevron beside it.",
+        "A 1px dashed tear line in --wld-black-300 with a 6px half-round notch bitten out of each of the slip's 2 long edges; past it, the stub holds 提前还清借款 1 笔 with its chevron at 14px.",
+        "Leave 预估可借, ¥55000, 总额度 ¥60000 and the 84px 借钱 circle at production size, with at least 32px between the circle and the slot so the slot is not read as part of the button.",
+        "On first paint the slip feeds out of the slot once (clipped at the slot, 400ms ease-out) and stays; no loop. Tap on the stub: it swings 4° on the tear line and returns (200ms)."
+      ],
+      "avoid": "A centred white card with a dashed divider, a full-width card, or a drawn printer; without the slot, the narrow width and the zigzag end it is the production loan card again."
+    },
+    {
+      "id": "tabbar-ledge",
+      "name": "底栏凸台",
+      "object": "A moulded ledge: the tab bar grows a raised white tab out of its own edge, joined by concave fillets so bar and tab are one piece of material, and the loan sits on that tab.",
+      "reason": "It says the message because the loan leaves the stage completely: the screen keeps the single focus of the no-loan home (预估可借, ¥55000, 借钱) and what is due rides on the one part of the app that is always in view, so each is found in one look and neither interrupts the other.",
+      "breaks": "Production stacks the loan card in the content column 24px under the 借钱 circle; here the content column holds 0 loan rows, the gap between the circle and the loan is at least 160px, and the loan sits on a ledge 270px wide (72% of the frame) and 96px tall that is fused to the tab bar.",
+      "moves": [
+        "Ledge: 270px by 96px, white like the tab bar, 20px radius on its 2 free corners and a 12px concave fillet on each side where it meets the bar; no line between ledge and bar.",
+        "Trace the combined outline of bar plus ledge with one continuous 0.5px --wld-divider edge and one soft shadow cast away from the bar (--wld-shadow-elevated); tint the page behind a cool blue-white (#F6F8FA) fading to white toward the navbar so the white ledge has an edge.",
+        "On the ledge: 2 rows at production 14px with a 0.5px divider inset 20px, 9月16日应还 ¥537.20 and 提前还清借款 1 笔, each with its chevron; the due row is led by a 28px round badge in --wld-info-100 holding a calendar glyph (inline SVG, --wld-info-500 stroke).",
+        "The 借钱 and 我的 tab items keep their production size and stay on the bar itself, never on the ledge.",
+        "Keep 预估可借, ¥55000, 总额度 ¥60000 and the 84px 借钱 circle at production size as one group in the freed stage; 借钱须知 and the disclaimer stay as text between that group and the ledge.",
+        "Tap on a ledge row: that row's background steps to --wld-section for 150ms and the ledge lifts 2px, then settles."
+      ],
+      "avoid": "A floating pill or snackbar detached from the bar, a full-width strip stacked on the bar, or anything that reads as a third tab; if the fillets are missing it is only a bottom banner."
+    }
+  ]
+}

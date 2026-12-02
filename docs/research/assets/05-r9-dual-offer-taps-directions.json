@@ -1,0 +1,49 @@
+{
+  "message": "¥60000 is ready to borrow, and the offer you picked last time, 前 30 天 0 利息, is the one already attached to it; 优惠年利率 7.2% is still there if you want it instead.",
+  "directions": [
+    {
+      "id": "tied-hang-tag",
+      "name": "Tied hang tag",
+      "object": "The home screen's 84px gold 借钱 circle with the last-chosen offer hanging from it as a paper hang tag on a short orange cord; the other offer is the same tag, untied, holding its own small button.",
+      "reason": "It says the message because a tag tied to a thing states what that thing comes with: the borrow button already carries 前 30 天 0 利息, and the other offer is plainly available but not attached.",
+      "breaks": "Production gives both offers an identical 40px-high small 借钱 button. Here the chosen offer's button is the 84px circle from the plain home screen (2.1x the small button's height) and only the other offer keeps the 40px one: 1 circle and 1 small button instead of 2 small buttons. The circle stays at exactly 84px.",
+      "moves": [
+        "Draw both offers as hang tags of identical width and height (about 145px wide): white, 0.5px edge, production offer-card shadow, one end with both corners clipped at 45 degrees (about 14px cuts) and a 10px punched eyelet centred between the cuts. Kicker 14px and value 26px/24px exactly as production on both tags.",
+        "Chosen tag: eyelet ringed 1.5px in --wld-promo-500; a 1.5px cord in the same orange runs from the eyelet to the rim of the 84px gold circle, 20-28px of cord visible, drawn as a slightly slack curve with a small knot loop, not a straight line. Marker 「上次选择」 at 12px in --wld-promo-500 on the tag. This tag alone may warm to the faint peach corner production offer cards use.",
+        "Other tag: eyelet ringed in grey (black at 0.2), no cord, and its own production small gold 借钱 button (40px high) inside the tag. The chosen tag has no button of its own: the circle it is tied to is its button.",
+        "Circle, cord and chosen tag read as one tied group with no gap over 28px between them. The untied tag is the tied tag's pair at the same size, and 「新用户优惠 2 选 1」 reads as naming both tags, never one alone; the cord must not cross the heading.",
+        "预估可借 and ¥60000 stay at production size (44px). Nothing else changes scale."
+      ],
+      "avoid": "A callout bubble or text label under the button; tags of different sizes; a circle larger than 84px; a centred column of loose rows where the cord is the only thing joining them."
+    },
+    {
+      "id": "wrapped-band",
+      "name": "Paper band wrap",
+      "object": "One white card holding 预估可借 ¥60000, bound by a paper band, like the strap round a bundle of notes, that wraps round the card's edges and carries the last-chosen offer; the other offer is a loose band of the same size that wraps round nothing.",
+      "reason": "It says the message because a band binds what goes together: the ¥60000 comes already wrapped with 前 30 天 0 利息, and the other offer lies beside it, still at hand but unbound.",
+      "breaks": "Production draws the offers as two near-square cards about 150px wide, side by side. Here each offer is a band 56px tall running the full 335px card width, about 6:1 instead of about 1:1, so 2 columns become 2 bands.",
+      "moves": [
+        "One card: white, 16px radius, production offer-card shadow, 335px wide, holding the label and ¥60000 at production 44px.",
+        "Chosen band: 56px tall, spans the card's full width and overhangs each side by 6px, where it folds back behind the card (draw each fold-back as a darker 6px return). Surface white warming to faint peach, top and bottom edges 0.5px in --wld-promo-500 at 0.4, and a glued overlap seam drawn as a 0.5px vertical line with a 1px soft shadow about 40px from one end. On one line it holds 「前 30 天」 14px, 「0 利息」 at production 26px/24px, marker 「上次选择」 12px in --wld-promo-500, and its own small gold 借钱 button (40px).",
+        "Other band: the same 56px height, 335px width and type sizes, holding 「优惠年利率」, 「7.2%」 and its own small 借钱 button in the outline style. It is not on the card: it lies apart from it by the 12px section gap, ends cut square with no fold-backs, edge in --wld-divider grey, and one end lifts in a 6px curl with a soft shadow so it reads as loose paper.",
+        "Exactly one filled gold button on the screen, the one on the wrapped band.",
+        "「新用户优惠 2 选 1」 reads as naming both bands as a set, never the wrapped one alone."
+      ],
+      "avoid": "A flat coloured notice strip or a tag row inside a card; a band taller than 56px or filled with solid orange or gold; two list rows separated by a divider."
+    },
+    {
+      "id": "opened-envelope",
+      "name": "Opened envelope",
+      "object": "Two white paper envelopes of equal width: the last-chosen offer's envelope stands open, flap raised and its offer card risen out of the pocket; the other offer's envelope is closed, flap down under a small seal.",
+      "reason": "It says the message because an opened envelope is the one you have already been into: its content is out and ready to use, while the other is still shut and still yours to open.",
+      "breaks": "Production makes the two offers identical twins of equal height. Here the chosen one stands 1.6x the height of the other (raised flap plus risen card); widths stay equal and the offer numerals stay at 26px on both.",
+      "moves": [
+        "Both envelope bodies: the same width (about 150px) and the same body height, sharing one base line; white front, 0.5px edge, 8px radius, production offer-card shadow, seam lines drawn at 0.5px.",
+        "Open envelope: a triangular flap raised above the body, about 40% of the body's height, showing the lining tinted with --wld-promo-500 at about 10% (lining area no larger than 150x40px). A white card has risen 55-65% out of the pocket and carries 「前 30 天」 14px and 「0 利息」 at production 26px/24px. On the body's front: marker 「上次选择」 12px in --wld-promo-500 and the small gold 借钱 button (40px).",
+        "Closed envelope: flap down, drawn as a V seam closed by a 10px round seal in --wld-info-500. 「优惠年利率」 14px, 「7.2%」 26px and its own small gold 借钱 button are all printed on its front below the V; nothing of it is hidden.",
+        "「新用户优惠 2 选 1」 reads as naming both envelopes. 预估可借 and ¥60000 stay at production size (44px)."
+      ],
+      "avoid": "A red or gold gift envelope; a plain card with a decorative triangle on it; a grey envelope block; the other offer's rate or button tucked out of sight."
+    }
+  ]
+}

@@ -34,6 +34,12 @@ function run(args, expectedStatus = 0) {
   return JSON.parse(result.stdout || result.stderr);
 }
 
+// Width and height of a PNG, read from its IHDR chunk.
+function pngSize(file) {
+  const header = fs.readFileSync(file).subarray(16, 24);
+  return { width: header.readUInt32BE(0), height: header.readUInt32BE(4) };
+}
+
 function waitForServer(child) {
   return new Promise((resolve, reject) => {
     let stdout = '';
@@ -210,11 +216,39 @@ try {
   assert.match(brief, /Edit exactly[^]*solutions\.screen-1\.html/);
   assert.match(brief, /brand identity anchors/i);
   assert.match(brief, /Brand mode: `preserve`/);
+  assert.match(brief, /## Craft floor/);
   assert.match(brief, /Treat the supplied tokens\.css and components\.css as authoritative/);
   assert.match(brief, /Read-only app screen corpus/);
   assert.match(brief, /Borrow, combine, or adapt whichever patterns improve this task/);
   assert.match(brief, /screens\/reference\.html/);
   assert.doesNotMatch(brief, /Every screen must retain:[^\n]*Reference-only account value/);
+  assert.match(brief, /## Work by looking/);
+  assert.match(brief, /workflow\.mjs" look --run-dir [^\n]* --option <N>/);
+  assert.match(brief, /solutions\.option-3\.css/);
+
+  // Every option gets its own brief, so each can be authored by its own worker.
+  assert.equal(prepared.optionBriefFiles.length, 3);
+  for (const [index, file] of prepared.optionBriefFiles.entries()) {
+    const option = index + 1;
+    const other = option === 1 ? 2 : 1;
+    assert.equal(path.basename(file), `worker-brief.option-${option}.md`);
+    const optionBrief = fs.readFileSync(file, 'utf8');
+    const editable = optionBrief.slice(
+      optionBrief.indexOf('Edit exactly these prepared files'),
+      optionBrief.indexOf('Read-only for you'),
+    );
+    assert.match(editable, new RegExp(`solutions\\.screen-${option}\\.html`));
+    assert.match(editable, new RegExp(`solutions\\.option-${option}\\.css`));
+    assert.doesNotMatch(editable, new RegExp(`solutions\\.screen-${other}\\.html|solutions\\.option-${other}\\.css|captions`));
+    assert.match(optionBrief, new RegExp(`workflow\\.mjs" look --run-dir [^\\n]* --option ${option}\\n`));
+    assert.match(optionBrief, new RegExp(`scope every rule under \`\\.brainstorm-option-${option}\``));
+    assert.match(optionBrief, /## Your direction/);
+    assert.match(optionBrief, /## Craft floor/);
+    assert.match(optionBrief, /CAPTION_TITLE: 方案 [ABC]: /);
+    assert.match(optionBrief, /Every screen must retain: "Required disclosure"/);
+    assert.doesNotMatch(optionBrief, /workflow\.mjs" validate|workflow\.mjs" assemble/);
+    assert.equal(fs.readFileSync(path.join(fragments, `solutions.option-${option}.css`), 'utf8').trim(), '');
+  }
   const preparedContract = JSON.parse(fs.readFileSync(path.join(workflowDir, 'generation-contract.json'), 'utf8'));
   assert.equal(preparedContract.version, 4);
   assert.equal(preparedContract.primarySourceRole, 'content-authority');
@@ -234,9 +268,10 @@ try {
     'prepare must seed each caption with its assigned archetype',
   );
   fs.writeFileSync(captionsFile, `${JSON.stringify(captions, null, 2)}\n`);
-  fs.writeFileSync(path.join(fragments, 'solutions.styles.css'), `
-.brainstorm-option-1 .decision-summary { border: 1px solid var(--fixture-divider); }
-.brainstorm-option-2 .performance-evidence { border: 1px solid var(--fixture-divider); }
+  const optionStyles = (option) => path.join(fragments, `solutions.option-${option}.css`);
+  fs.writeFileSync(optionStyles(1), '.brainstorm-option-1 .decision-summary { border: 1px solid var(--fixture-divider); }\n');
+  fs.writeFileSync(optionStyles(2), '.brainstorm-option-2 .performance-evidence { border: 1px solid var(--fixture-divider); }\n');
+  fs.writeFileSync(optionStyles(3), `
 .brainstorm-option-3 .risk-evidence { box-shadow: 0 0 0 2px var(--fixture-divider); }
 .brainstorm-option-3 .decision-summary,
 .brainstorm-option-3 .performance-evidence,
@@ -316,12 +351,84 @@ try {
   const missingRequired = run(['validate', ...common, '--allow-browser-unavailable'], 1);
   assert.equal(missingRequired.status, 'blocked');
   assert.ok(missingRequired.findings.some((finding) => finding.code === 'required-text'));
+  // The authoring worker sees the same finding from its own look, named for its option.
+  const lookedMissing = run(['look', ...common, '--option', '1']);
+  assert.ok(lookedMissing.blocking.some((finding) => (
+    finding.code === 'required-text' && /option 1 is missing "Required disclosure"/.test(finding.message)
+  )));
   fs.writeFileSync(contentFile, completeContent);
   run(['assemble', ...common]);
   const passed = run(['validate', ...common]);
   assert.equal(passed.status, 'passed');
   assert.ok(passed.browser.every((item) => item.status === 'passed'));
   assert.ok(passed.browser.every((item) => fs.existsSync(item.screenshot)));
+  assert.ok(passed.browser.every((item) => fs.existsSync(item.blindScreenshot)));
+  assert.ok(Array.isArray(passed.craftWarnings));
+
+  // look renders one option alone at 2x, from its own fragments only.
+  const looked = run(['look', ...common, '--option', '2']);
+  assert.equal(looked.status, 'looked');
+  assert.equal(looked.option, 2);
+  assert.deepEqual(looked.blocking, []);
+  assert.equal(looked.screenshot, path.join(fs.realpathSync(workflowDir), 'renders', 'solutions.option-2.look.png'));
+  const lookSize = pngSize(looked.screenshot);
+  assert.ok(lookSize.width >= 2 * 375 && lookSize.width < 2 * 520, `look width ${lookSize.width} should frame one phone at 2x`);
+  assert.ok(lookSize.height >= 2 * 812, `look height ${lookSize.height} should hold the whole phone at 2x`);
+  const lookPage = fs.readFileSync(path.join(workflowDir, 'looks', 'solutions.option-2.html'), 'utf8');
+  assert.match(lookPage, /\.brainstorm-option-2 \.performance-evidence/);
+  assert.doesNotMatch(lookPage, /\.brainstorm-option-1 |\.brainstorm-option-3 /);
+  assert.match(lookPage, /\.brand-hero \{ font-weight: 600; \}/, 'a look includes the read-only base styles');
+  assert.deepEqual(fs.readdirSync(info.screenDir), ['solutions.html'], 'a look never writes into the screen directory');
+  const served = await fetch(`${info.url}/look/solutions/solutions.option-2.html`);
+  assert.equal(served.status, 200);
+  const servedPage = await served.text();
+  assert.match(servedPage, /data-bs-frame/);
+  assert.doesNotMatch(servedPage, /<preview-chrome\b/);
+  assert.doesNotMatch(servedPage, /annotate\.js|live-reload\.js/);
+  assert.equal((await fetch(`${info.url}/look/solutions/missing.html`)).status, 404);
+  // The look route takes two plain names; anything else is not a look and is refused elsewhere.
+  for (const escaping of [
+    '/look/solutions/..%2F..%2F..%2Fserver-info.json',
+    '/look/..%2Fsolutions/solutions.option-2.html',
+    '/look/solutions/looks%2Fsolutions.option-2.html',
+    '/look/Solutions/solutions.option-2.html',
+    '/look/solutions/solutions.option-2.json',
+  ]) {
+    const status = (await fetch(`${info.url}${escaping}`)).status;
+    assert.ok([403, 404].includes(status), `${escaping} must not be served (got ${status})`);
+  }
+  // A browser that cannot render is "unavailable", not a finding for the worker to fix,
+  // and it leaves no earlier screenshot behind to be mistaken for this look.
+  const noBrowser = run(['look', ...common, '--option', '2', '--chrome', '/usr/bin/true'], 1);
+  assert.equal(noBrowser.status, 'unavailable');
+  assert.equal(noBrowser.screenshot, null);
+  assert.match(noBrowser.reason, /browser could not render this look/);
+  assert.ok(!fs.existsSync(looked.screenshot));
+  const lookWithoutOption = run(['look', ...common], 2);
+  assert.match(lookWithoutOption.message, /look requires --option from 1 to 3/);
+  const lookOutOfRange = run(['look', ...common, '--option', '4'], 2);
+  assert.match(lookOutOfRange.message, /--option must be an integer from 1 to 3/);
+
+  // An option's rules must stay under its own root, or they would reach its peers.
+  const scopedStyles = fs.readFileSync(optionStyles(1), 'utf8');
+  fs.appendFileSync(optionStyles(1), '\n.decision-summary { margin: 0; }\n');
+  const leakedLook = run(['look', ...common, '--option', '1']);
+  assert.ok(leakedLook.blocking.some((finding) => (
+    finding.code === 'option-style-scope' && /unscoped: \.decision-summary/.test(finding.message)
+  )));
+  assert.deepEqual(run(['look', ...common, '--option', '2']).blocking, [], 'a peer\'s leak is not this option\'s finding');
+  // An unclosed rule would swallow the next option's styles once the fragments are joined.
+  fs.writeFileSync(optionStyles(1), `${scopedStyles}\n.brainstorm-option-1 .risk-evidence { margin: 0;\n`);
+  assert.ok(run(['look', ...common, '--option', '1']).blocking.some((finding) => finding.code === 'option-style-syntax'));
+  run(['assemble', ...common]);
+  const unclosed = run(['validate', ...common, '--allow-browser-unavailable'], 1);
+  assert.ok(unclosed.findings.some((finding) => finding.code === 'option-style-syntax' && finding.screen === 1));
+  fs.writeFileSync(optionStyles(1), `${scopedStyles}\n.decision-summary { margin: 0; }\n`);
+  run(['assemble', ...common]);
+  const leaked = run(['validate', ...common, '--allow-browser-unavailable'], 1);
+  assert.ok(leaked.findings.some((finding) => finding.code === 'option-style-scope' && finding.screen === 1));
+  fs.writeFileSync(optionStyles(1), scopedStyles);
+  run(['assemble', ...common]);
 
   const unresolvedStyles = path.join(fragments, 'solutions.styles.css');
   const validStyles = fs.readFileSync(unresolvedStyles, 'utf8');
@@ -348,7 +455,32 @@ try {
   const exploreDir = path.join(info.stateDir, 'workflow/stages/brand-exploration');
   const exploreContract = JSON.parse(fs.readFileSync(path.join(exploreDir, 'generation-contract.json'), 'utf8'));
   assert.equal(exploreContract.brandMode, 'explore');
-  assert.match(fs.readFileSync(path.join(exploreDir, 'worker-brief.md'), 'utf8'), /Brand mode: `explore`/);
+  const exploreBrief = fs.readFileSync(path.join(exploreDir, 'worker-brief.md'), 'utf8');
+  assert.match(exploreBrief, /Brand mode: `explore`/);
+  assert.match(exploreBrief, /Anti-convergence \(rut exclusion\)/);
+
+  // Reroll re-prepares the same stage with fresh non-repeating archetypes.
+  const firstExploreArchetypes = exploreContract.archetypes.map((entry) => entry.id);
+  const rerolled = run([
+    'prepare', ...exploreCommon,
+    '--kind', 'solutions',
+    '--approach', 'rework',
+    '--brand-mode', 'explore',
+    '--reroll',
+    '--template', 'decision.html',
+    '--output', 'brand-exploration.html:2',
+  ]);
+  assert.equal(rerolled.status, 'prepared');
+  assert.equal(rerolled.outputs[0].screenCount, 2);
+  assert.equal(rerolled.rerollCount, 1);
+  assert.equal(rerolled.archetypes.length, 2);
+  assert.equal(rerolled.optionBriefFiles.length, 2);
+  for (const stale of ['fragments/brand-exploration.option-3.css', 'fragments/brand-exploration.screen-3.html', 'worker-brief.option-3.md']) {
+    assert.ok(!fs.existsSync(path.join(exploreDir, stale)), `reroll must clear ${stale}`);
+  }
+  for (const id of firstExploreArchetypes) {
+    assert.ok(!rerolled.archetypes.includes(id), `reroll repeated ${id}`);
+  }
 
   const selected = run(['select', ...common, '--choice', '2']);
   assert.equal(selected.status, 'selected');
@@ -357,6 +489,7 @@ try {
   const selectedStyles = fs.readFileSync(selection.styles.absolute, 'utf8');
   assert.match(selectedStyles, /\.brand-hero/);
   assert.match(selectedStyles, /\.brainstorm-option-2/);
+  assert.doesNotMatch(selectedStyles, /\.brainstorm-option-1|\.brainstorm-option-3/, 'the handoff carries only the chosen option');
 
   const composeCommon = ['--run-dir', info.runDir, '--stage', 'new-screen-solutions'];
   const composed = run([
@@ -378,8 +511,15 @@ try {
   )));
   assert.match(
     fs.readFileSync(path.join(composeFragments, 'new-screen-solutions.screen-1.html'), 'utf8'),
-    /WORKFLOW_SCREEN_1/,
+    /class="fixture-page brainstorm-option-1">\s*<!-- WORKFLOW_SCREEN_1/,
   );
+  assert.match(
+    fs.readFileSync(path.join(composeFragments, 'new-screen-solutions.styles.css'), 'utf8'),
+    /\.brand-hero/,
+    'the analogue\'s styles stay in the fragment every option shares',
+  );
+  assert.equal(composed.optionBriefFiles.length, 3);
+  assert.match(fs.readFileSync(composed.optionBriefFiles[1], 'utf8'), /new-screen-solutions\.option-2\.css/);
 
   const blankComposeCommon = ['--run-dir', info.runDir, '--stage', 'blank-page-solutions'];
   const blankComposed = run([
@@ -437,6 +577,56 @@ try {
   assert.equal(blankValidation.status, 'passed');
   run(['select', ...blankComposeCommon, '--choice', '2']);
 
+  // Default solution output count is 2 when --output is omitted (verified in a fresh run),
+  // and computed-style craft checks catch nested cards, low contrast, flat hierarchy,
+  // monotonous spacing, and tiny tap targets in real Chrome.
+  const craftCommon = ['--run-dir', info.runDir, '--stage', 'craft-checks'];
+  const craftPrepared = run([
+    'prepare', ...craftCommon,
+    '--kind', 'solutions',
+    '--approach', 'compose',
+    '--diversity-mode', 'ux',
+    '--output', 'craft-checks.html:2',
+  ]);
+  assert.equal(craftPrepared.outputs[0].screenCount, 2);
+  const craftFragments = path.join(info.stateDir, 'workflow/stages/craft-checks/fragments');
+  const craftCaptionsFile = path.join(craftFragments, 'craft-checks.captions.json');
+  const craftArchetypes = JSON.parse(fs.readFileSync(craftCaptionsFile, 'utf8')).map((c) => c.archetype);
+  fs.writeFileSync(craftCaptionsFile, `${JSON.stringify([
+    { title: '方案 A', subtitle: '工艺告警测试', recommended: true, archetype: craftArchetypes[0] },
+    { title: '方案 B', subtitle: '严重低对比阻断测试', recommended: false, archetype: craftArchetypes[1] },
+  ], null, 2)}\n`);
+  fs.writeFileSync(path.join(craftFragments, 'craft-checks.screen-1.html'), `<div class="fixture-page">
+  <preview-chrome variant="inner" title="Craft"></preview-chrome>
+  <main class="fixture-page-body" style="display:flex;flex-direction:column;gap:12px;">
+    <div style="background:#ffffff;border:1px solid rgba(0,0,0,0.12);border-radius:12px;padding:12px;">
+      <div style="background:#f5f5f5;border:1px solid rgba(0,0,0,0.12);border-radius:8px;padding:12px;min-height:60px;">Nested card</div>
+    </div>
+    <div style="font-size:14px;">Block 2</div>
+    <div style="font-size:14px;">Block 3</div>
+    <div style="font-size:14px;">Block 4</div>
+    <div style="font-size:14px;"><button style="width:28px;height:24px;padding:0;">Tiny</button></div>
+  </main>
+</div>\n`);
+  fs.writeFileSync(path.join(craftFragments, 'craft-checks.screen-2.html'), `<div class="fixture-page">
+  <preview-chrome variant="inner" title="Contrast"></preview-chrome>
+  <main class="fixture-page-body">
+    <div style="background:#ffffff;color:#e5e5e5;font-size:14px;">Unreadable faint text</div>
+  </main>
+</div>\n`);
+  run(['assemble', ...craftCommon]);
+  const craftValidated = run(['validate', ...craftCommon], 1);
+  assert.equal(craftValidated.status, 'blocked');
+  const warningCodes = new Set(craftValidated.craftWarnings.map((w) => w.code));
+  assert.ok(warningCodes.has('nested-cards'), `expected nested-cards in ${[...warningCodes]}`);
+  assert.ok(warningCodes.has('flat-type-hierarchy'), `expected flat-type-hierarchy in ${[...warningCodes]}`);
+  assert.ok(warningCodes.has('monotonous-spacing'), `expected monotonous-spacing in ${[...warningCodes]}`);
+  assert.ok(warningCodes.has('tap-target-size'), `expected tap-target-size in ${[...warningCodes]}`);
+  assert.ok(
+    craftValidated.findings.some((f) => f.code === 'browser-contract' && /low contrast text/.test(f.message)),
+    'severe contrast (< 2.5:1) must block validation',
+  );
+
   const previewCommon = ['--run-dir', info.runDir, '--stage', 'profile-preview'];
   const visualReference = path.join(temporary, 'wld-design-profile/design-system/visual-reference.png');
   fs.copyFileSync(path.join(BRAINSTORM_DIR, 'profile/design-system/visual-reference.png'), visualReference);
@@ -446,6 +636,13 @@ try {
   ]);
   assert.equal(preview.status, 'prepared');
   assert.equal(preview.outputs[0].screenCount, 1);
+  assert.equal(preview.optionBriefFiles, null);
+  assert.equal(preview.outputs[0].fragments.optionStyles, undefined);
+  const previewBrief = fs.readFileSync(preview.workerBriefFile, 'utf8');
+  assert.match(previewBrief, /workflow\.mjs" look --run-dir [^\n]* --stage "profile-preview"\n/);
+  const previewLook = run(['look', ...previewCommon]);
+  assert.equal(previewLook.status, 'looked');
+  assert.equal(previewLook.option, 1);
   assert.ok(preview.contextSources.some((source) => source.absolute === fs.realpathSync(visualReference) && source.role === 'design-reference'));
   run(['assemble', ...previewCommon]);
   const previewValidation = run(['validate', ...previewCommon]);
@@ -464,8 +661,37 @@ try {
   ], 2);
   assert.match(obsoletePromotion.message, /unknown argument: --from-stage/);
 
+  // A gallery that wraps to a second row must be captured whole, not cut at the window edge.
+  const wideCommon = ['--run-dir', info.runDir, '--stage', 'four-up'];
+  run([
+    'prepare', ...wideCommon,
+    '--kind', 'solutions', '--approach', 'compose', '--diversity-mode', 'ux',
+    '--output', 'four-up.html:4',
+  ]);
+  const wideFragments = path.join(info.stateDir, 'workflow/stages/four-up/fragments');
+  const wideCaptionsFile = path.join(wideFragments, 'four-up.captions.json');
+  fs.writeFileSync(wideCaptionsFile, `${JSON.stringify(
+    JSON.parse(fs.readFileSync(wideCaptionsFile, 'utf8')).map((caption, index) => ({
+      title: `方案 ${index + 1}`, subtitle: '四方案截图测试', recommended: index === 0, archetype: caption.archetype,
+    })),
+    null, 2,
+  )}\n`);
+  for (const option of [1, 2, 3, 4]) {
+    fs.writeFileSync(path.join(wideFragments, `four-up.screen-${option}.html`), `<div class="fixture-page brainstorm-option-${option}">
+  <preview-chrome variant="inner" title="四方案"></preview-chrome>
+  <main class="fixture-page-body"><section class="decision-summary">方案 ${option}</section></main>
+</div>\n`);
+  }
+  run(['assemble', ...wideCommon]);
+  const wide = run(['validate', ...wideCommon]);
+  const wideCapture = pngSize(wide.browser[0].screenshot);
+  assert.ok(wideCapture.height > 2 * 812, `four options wrap to two rows; capture height was ${wideCapture.height}`);
+  assert.ok(pngSize(wide.browser[0].blindScreenshot).height > 2 * 812);
+
   const interactive = run(['report', ...common]);
   assert.equal(interactive.executionMode, 'interactive');
+  assert.equal(interactive.looks.byOption['2'], 2, 'a look that could not render is not counted');
+  assert.equal(interactive.looks.total, 5);
   assert.equal(interactive.context.byRole['design-reference'].files, 1);
   assert.equal(interactive.context.byRole['content-authority'].files, 1);
   assert.equal(interactive.tokens.totalTokens, null);
@@ -485,6 +711,30 @@ try {
   assert.equal(metered.tokens.totalTokens, 120);
   assert.equal(metered.tokens.uncachedInputTokens, 20);
   assert.equal(metered.tokens.cacheHitRate, 0.8);
+
+  const defaultRunDir = path.join(temporary, 'default-count-run');
+  fs.mkdirSync(path.join(defaultRunDir, 'state'), { recursive: true });
+  fs.writeFileSync(path.join(defaultRunDir, 'state/server-info.json'), `${JSON.stringify({
+    runDir: defaultRunDir,
+    runName: '20261127-105000-default-count',
+    profileDir: path.join(temporary, 'wld-design-profile'),
+    profileSource: 'workspace',
+    url: null,
+  }, null, 2)}\n`);
+  const defaultPrepared = run([
+    'prepare', '--run-dir', defaultRunDir, '--stage', 'solutions',
+    '--kind', 'solutions', '--approach', 'compose',
+  ]);
+  assert.equal(defaultPrepared.status, 'prepared');
+  assert.equal(defaultPrepared.outputs.length, 1);
+  assert.equal(defaultPrepared.outputs[0].file, 'solutions.html');
+  assert.equal(defaultPrepared.outputs[0].screenCount, 3);
+  assert.equal(defaultPrepared.archetypes.length, 3);
+  // With no preview server, a look still reports what it can check and says it saw nothing.
+  const serverless = run(['look', '--run-dir', defaultRunDir, '--stage', 'solutions', '--option', '1'], 1);
+  assert.equal(serverless.status, 'unavailable');
+  assert.match(serverless.reason, /preview server is not serving this run/);
+  assert.ok(serverless.blocking.some((finding) => finding.code === 'unresolved-placeholder'));
 
   console.log('test-workflow: all checks passed');
 } finally {

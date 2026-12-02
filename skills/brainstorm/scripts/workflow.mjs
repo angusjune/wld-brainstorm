@@ -3,20 +3,43 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
 
 import workflow from './lib/workflow-contract.cjs';
 import browser from './lib/browser-contract.cjs';
 import profileSelection from './lib/profile-selection.cjs';
 import archetypeCatalog from './lib/archetypes.cjs';
+import directionsLib from './lib/directions.cjs';
+import stageAssignment from './lib/stage-assignment.cjs';
+import shownHistory from './lib/shown-history.cjs';
 import telemetry from './lib/session-telemetry.cjs';
+import optionStyles from './lib/option-styles.cjs';
+import preparedStage from './lib/prepared-stage.cjs';
+import workerBrief from './lib/worker-brief.cjs';
+import lookCommand from './lib/look.cjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.resolve(__dirname, '..');
 const PAGE_TEMPLATE = path.join(SKILL_DIR, 'assets', 'page-template.html');
 const { readProfileConfig } = profileSelection;
-const { archetypeBriefLines, assignArchetypes, loadArchetypes } = archetypeCatalog;
+const { DEFAULT_SOLUTION_COUNT, loadArchetypes } = archetypeCatalog;
+const { readDirections } = directionsLib;
+const { assertAssignmentFlags, assignStage } = stageAssignment;
+const { collectRerollState, shownDirections } = shownHistory;
 const { appendSessionEvent, EVENTS } = telemetry;
+const {
+  composedStyles,
+  optionScopeFindings,
+  optionStyleNames,
+  variantStyles,
+} = optionStyles;
+const {
+  assertImmutableFragments,
+  assertSources,
+  clearStageOutputs,
+  loadPrepared,
+} = preparedStage;
+const runQa = (profileDir, files) => preparedStage.runQa(SKILL_DIR, profileDir, files);
+const { optionBrief, stageBrief } = workerBrief;
 const {
   assembleDocument,
   assertScreenFragment,
@@ -42,7 +65,6 @@ const {
   validateDocument,
   validateCaptions,
   visualOverlapFindings,
-  workflowPaths,
   writeJson,
 } = workflow;
 
@@ -57,7 +79,12 @@ function parseArgs(argv) {
     else if (arg === '--approach') options.approach = argv[++index];
     else if (arg === '--brand-mode') options.brandMode = argv[++index];
     else if (arg === '--diversity-mode') options.diversityMode = argv[++index];
+    else if (arg === '--register') options.register = argv[++index];
+    else if (arg === '--seed') options.seed = argv[++index];
+    else if (arg === '--reroll') options.reroll = true;
     else if (arg === '--archetype') (options.archetypes ||= []).push(argv[++index]);
+    else if (arg === '--directions') options.directions = argv[++index] || '';
+    else if (arg === '--conventional') options.conventional = argv[++index] || '';
     else if (arg === '--template') options.template = argv[++index];
     else if (arg === '--output') {
       const value = argv[++index];
@@ -65,6 +92,7 @@ function parseArgs(argv) {
       if (split < 1) throw new Error('--output must be <file.html>:<screen-count>');
       options.outputs.push({ file: value.slice(0, split), screenCount: Number(value.slice(split + 1)) });
     } else if (arg === '--choice') options.choice = Number(argv[++index]);
+    else if (arg === '--option') options.option = Number(argv[++index]);
     else if (arg === '--codex-events') options.codexEvents = argv[++index];
     else if (arg === '--chrome') options.chrome = argv[++index];
     else if (arg === '--allow-browser-unavailable') options.allowBrowserUnavailable = true;
@@ -77,13 +105,15 @@ function parseArgs(argv) {
 
 function usage() {
   return `Usage:
-  node scripts/workflow.mjs prepare --run-dir <run> --stage <name> --kind <solutions|screen> --output <file.html>:<count> [--approach <rework|compose>] [--brand-mode <preserve|explore>] [--diversity-mode <ux|visual|mixed>] [--archetype <id> ...] [--template <profile-screen.html>] [--output ...]
+  node scripts/workflow.mjs prepare --run-dir <run> --stage <name> --kind <solutions|screen> [--output <file.html>:<count>] [--approach <rework|compose>] [--brand-mode <preserve|explore>] [--diversity-mode <ux|visual|mixed>] [--register <balanced|safer|bolder>] [--seed <value>] [--reroll] [--archetype <id> ...] [--directions <file.json> [--conventional <count>]] [--template <profile-screen.html>]
+  node scripts/workflow.mjs shown --run-dir <run>
+  node scripts/workflow.mjs look --run-dir <run> --stage <name> [--option <1-based-index>] [--chrome <path>]
   node scripts/workflow.mjs select --run-dir <run> --stage <name> --choice <1-based-index>
   node scripts/workflow.mjs assemble --run-dir <run> --stage <name>
   node scripts/workflow.mjs validate --run-dir <run> --stage <name> [--chrome <path>] [--allow-browser-unavailable]
   node scripts/workflow.mjs report --run-dir <run> --stage <name> [--codex-events <events.jsonl>]
 
-Every command prints JSON. validate exits 1 unless the terminal contract passes.`;
+Every command prints JSON. Solutions default to --output solutions.html:${DEFAULT_SOLUTION_COUNT}. look renders one screen alone at 2x for its authoring worker and exits 1 when it cannot render. validate exits 1 unless the terminal contract passes.`;
 }
 
 function record(stateDir, event, details) {
@@ -107,108 +137,6 @@ function assertOutputOwnership(paths, outputs) {
   }
 }
 
-function loadPrepared(runDir, stage) {
-  const resolved = resolveRun(runDir, stage);
-  if (!fs.existsSync(resolved.paths.contractFile)) throw new Error('workflow is not prepared');
-  const contract = readJson(resolved.paths.contractFile, 'generation contract');
-  if (contract.version !== CONTRACT_VERSION) throw new Error('generation contract version is unsupported');
-  if (path.resolve(contract.runDir) !== resolved.paths.runDir) throw new Error('generation contract run path drifted');
-  if (path.resolve(contract.profile.dir) !== resolved.profileDir) throw new Error('generation contract profile path drifted');
-  return { ...resolved, contract };
-}
-
-function assertSources(contract) {
-  for (const source of contract.sources) {
-    if (!fs.existsSync(source.absolute)) throw new Error(`contract source disappeared: ${source.file}`);
-    if (sha256File(source.absolute) !== source.sha256) throw new Error(`contract source changed after prepare: ${source.file}`);
-  }
-}
-
-function outputStyles(paths, output) {
-  const base = path.join(paths.fragmentDir, output.fragments.baseStyles);
-  const variant = path.join(paths.fragmentDir, output.fragments.styles);
-  return [base, variant]
-    .filter((file) => fs.existsSync(file))
-    .map((file) => fs.readFileSync(file, 'utf8').trim())
-    .filter(Boolean)
-    .join('\n\n');
-}
-
-function assertImmutableFragments(paths, output) {
-  if (!output.immutableBaseStyles) return;
-  const baseStyles = path.join(paths.fragmentDir, output.fragments.baseStyles);
-  if (sha256File(baseStyles) !== output.baseStylesSha256) {
-    throw new Error(`production base styles changed: ${output.fragments.baseStyles}`);
-  }
-}
-
-function stageBrief({
-  paths, kind, approach, template, outputs, authorities, primary, primaryRole, references,
-  requiredText, requiredAssets, brandMode, brandIdentitySelectors, diversitySelectors,
-  archetypeAssignment,
-}) {
-  const templateLabel = template || 'none — compose a profile-grounded new page';
-  const lines = [
-    '# Isolated Brainstorm stage', '',
-    `Stage: \`${paths.stage}\` · kind: \`${kind}\` · template: \`${templateLabel}\``, '',
-    'Treat this file as the complete mechanical contract for this worker. Use the task in the dispatch prompt for design intent.', '',
-  ];
-  if (primary) {
-    lines.push(
-      primaryRole === 'content-authority'
-        ? 'Primary production source — its task facts, actions, required content, and legal meaning are authoritative:'
-        : 'Closest production analogue — use it as the strongest design reference, not as task content authority:',
-      '',
-      `- \`${primary.absolute}\``,
-      '',
-    );
-  }
-  lines.push('Authoritative product and design-system sources:', '');
-  for (const entry of authorities) lines.push(`- \`${entry.absolute}\``);
-  lines.push(
-    '',
-    'Read-only app screen corpus — use it freely as a library of proven composition, hierarchy, spacing, interaction, and component patterns:',
-    '',
-  );
-  for (const entry of references) lines.push(`- \`${entry.absolute}\``);
-  lines.push(
-    '',
-    'Reference screens are precedent, not mandatory ingredients. Borrow, combine, or adapt whichever patterns improve this task. Their business values, legal copy, assets, and actions become requirements only when the user intent or an authoritative source independently requires them.',
-  );
-  if (archetypeAssignment) lines.push(...archetypeBriefLines(archetypeAssignment));
-  lines.push('', 'Edit exactly these prepared files:', '');
-  for (const output of outputs) {
-    for (const name of output.fragments.screens) lines.push(`- \`${path.join(paths.fragmentDir, name)}\``);
-    lines.push(`- \`${path.join(paths.fragmentDir, output.fragments.captions)}\``);
-    lines.push(`- \`${path.join(paths.fragmentDir, output.fragments.styles)}\``);
-  }
-  if (approach === 'rework') {
-    lines.push('',
-      'The three screen files are editable copies of production markup; the prepared `.base.css` is read-only. Reorder, regroup, merge, or introduce components when that creates a meaningfully different decision model. Use additive CSS scoped under each prepared `.brainstorm-option-N` root.',
-      `Brand mode: \`${brandMode}\`.`,
-      `Brand identity anchors: ${brandIdentitySelectors.length ? brandIdentitySelectors.join(', ') : 'none declared'}. Keep each anchor present, including required assets and content, while freely changing its layout, typography, spacing, shape, modifier classes, and scoped styling.`,
-      `Composition landmarks: ${diversitySelectors.length ? diversitySelectors.join(', ') : 'none declared'}. Their DOM order is diagnostic only. Judge variety by the rendered composition and decision model; regroup or replace these containers as useful.`,
-      brandMode === 'explore'
-        ? 'Explore the requested brand direction while preserving identity anchors, required assets/content, real values, required actions, and legal copy. New colors are allowed; visual screenshot review decides brand coherence and contrast.'
-        : 'Preserve the production palette, identity anchors, real values, required actions, assets, and legal copy. Use profile CSS variables for colors; every var() reference must resolve or include a fallback. Follow the profile to distinguish product requirements from adaptable production styling.',
-    );
-  }
-  lines.push('', `Every screen must retain: ${requiredText.length ? requiredText.map((value) => JSON.stringify(value)).join(', ') : 'no additional required text'}.`);
-  if (requiredAssets.length) lines.push(`Every screen must retain these assets: ${requiredAssets.join(', ')}.`);
-  if (authorities.some((entry) => entry.file.endsWith('design-system/tokens.css'))
-    && authorities.some((entry) => entry.file.endsWith('design-system/components.css'))) {
-    lines.push(
-      '',
-      'Treat the supplied tokens.css and components.css as authoritative sources for existing design values and patterns. Read PROFILE.md for their intent and permitted adaptations. Reuse this vocabulary while composing a coherent screen; scoped styling may adapt production defaults to the selected direction.',
-    );
-  }
-  lines.push('',
-    'Make one coherent edit pass. Write no progress narration and run no commands; the parent owns assembly, QA, browser validation, repair, and usage reporting.', '',
-    `Completion criterion: every editable file is complete${kind === 'solutions' ? ' and exactly one caption has `"recommended": true`' : ''}; stop without reading the parent skill, other stages, assembled output, or undeclared files outside the listed app screen corpus.`, '',
-  );
-  return lines.join('\n');
-}
-
 function prepare(options) {
   const started = performance.now();
   if (!options.runDir || !options.stage || !options.kind) throw new Error('prepare requires --run-dir, --stage, and --kind');
@@ -222,14 +150,27 @@ function prepare(options) {
   if (!['preserve', 'explore'].includes(brandMode)) throw new Error('--brand-mode must be preserve or explore');
   if (options.kind !== 'solutions') {
     if (options.diversityMode) throw new Error('--diversity-mode is only valid for solutions');
+    if (options.register) throw new Error('--register is only valid for solutions');
+    if (options.seed) throw new Error('--seed is only valid for solutions');
+    if (options.reroll) throw new Error('--reroll is only valid for solutions');
     if (options.archetypes) throw new Error('--archetype is only valid for solutions');
+    if (options.directions !== undefined) throw new Error('--directions is only valid for solutions');
   }
+  assertAssignmentFlags(options);
   if (!options.template && options.approach === 'rework') throw new Error('rework requires --template');
   if (!options.template && options.kind !== 'solutions') throw new Error('screen prepare requires --template');
   const { paths, info, profileDir } = resolveRun(options.runDir, options.stage);
-  if (fs.existsSync(paths.contractFile)) throw new Error('workflow is already prepared for this run');
+  const rerollState = options.reroll ? collectRerollState(paths) : { excludeIds: [], rerollCount: 0, shownHistory: [] };
+  // Read before a reroll clears the stage, in case the file sits inside it.
+  const directions = options.directions ? readDirections(options.directions) : null;
+  if (fs.existsSync(paths.contractFile) && !options.reroll) {
+    throw new Error('workflow is already prepared for this run');
+  }
   const template = options.template ? safeTemplateName(options.template) : null;
-  const outputs = normalizeOutputs(options.outputs);
+  const rawOutputs = options.outputs.length === 0 && options.kind === 'solutions'
+    ? [{ file: 'solutions.html', screenCount: DEFAULT_SOLUTION_COUNT }]
+    : options.outputs;
+  const outputs = normalizeOutputs(rawOutputs, { perOptionStyles: options.kind === 'solutions' });
   assertOutputOwnership(paths, outputs);
 
   const templateFile = template ? path.join(profileDir, 'screens', template) : null;
@@ -244,16 +185,26 @@ function prepare(options) {
   if (!templateContract) throw new Error(`profile workflow contract does not declare ${template}`);
   const profileConfig = readProfileConfig(profileDir);
   if (!profileConfig.pageClass) throw new Error('active profile does not declare pageClass');
+  const seedBase = info.runName || path.basename(paths.runDir);
+  const archetypeSeed = options.seed
+    || `${seedBase}:${paths.stage}${rerollState.rerollCount > 0 ? `:reroll-${rerollState.rerollCount}` : ''}`;
   let archetypeAssignment = null;
+  if (options.directions && !(outputs.length === 1 && outputs[0].screenCount > 1)) {
+    throw new Error('--directions needs one output with more than one option');
+  }
   if (options.kind === 'solutions' && outputs[0].screenCount > 1) {
-    archetypeAssignment = assignArchetypes({
+    archetypeAssignment = assignStage({
       catalog: loadArchetypes({ skillDir: SKILL_DIR, profileDir }),
       count: outputs[0].screenCount,
-      diversityMode: options.diversityMode || 'mixed',
-      requested: options.archetypes || [],
+      options,
+      directions,
+      seed: archetypeSeed,
       baselineAxes: options.approach === 'rework' ? templateContract.baselineAxes || null : null,
+      rerollExcludeIds: rerollState.excludeIds,
+      shownIds: shownDirections(paths.runDir).map((entry) => entry.id),
     });
   }
+  if (options.reroll && fs.existsSync(paths.contractFile)) clearStageOutputs(paths);
   const source = templateFile
     ? extractTemplateParts(fs.readFileSync(templateFile, 'utf8'))
     : { content: '', styles: '' };
@@ -268,6 +219,7 @@ function prepare(options) {
     .concat(cssVariableDefinitions(source.styles)))].sort();
   fs.mkdirSync(paths.fragmentDir, { recursive: true });
   fs.mkdirSync(paths.screenDir, { recursive: true });
+  if (directions) writeJson(paths.directionsFile, directions);
   for (const output of outputs) {
     for (const [index, name] of output.fragments.screens.entries()) {
       const initial = rework
@@ -286,6 +238,7 @@ function prepare(options) {
     const baseStyles = rework ? source.styles : '';
     fs.writeFileSync(path.join(paths.fragmentDir, output.fragments.baseStyles), `${baseStyles.trim()}\n`);
     fs.writeFileSync(path.join(paths.fragmentDir, output.fragments.styles), `${styles.trim()}\n`);
+    for (const name of optionStyleNames(output)) fs.writeFileSync(path.join(paths.fragmentDir, name), '\n');
     output.immutableBaseStyles = rework;
     output.baseStylesSha256 = sha256File(path.join(paths.fragmentDir, output.fragments.baseStyles));
   }
@@ -338,12 +291,21 @@ function prepare(options) {
     ? templateContract.brandIdentitySelectors || [] : [];
   const diversitySelectors = options.kind === 'solutions'
     ? templateContract.diversitySelectors || [] : [];
-  fs.writeFileSync(paths.workerBriefFile, stageBrief({
+  const briefContext = {
     paths, kind: options.kind, approach: options.approach, template, outputs, authorities,
     primary: corpus.primary, primaryRole, references: corpus.references,
     requiredText, requiredAssets, brandMode, brandIdentitySelectors, diversitySelectors,
     archetypeAssignment,
-  }));
+    look: { script: path.join(SKILL_DIR, 'scripts', 'workflow.mjs') },
+  };
+  fs.writeFileSync(paths.workerBriefFile, stageBrief(briefContext));
+  // One brief per option, so each option is authored by its own worker.
+  const optionBriefFiles = outputs.length === 1 && archetypeAssignment
+    ? optionStyleNames(outputs[0]).map((_, index) => paths.optionBriefFile(index + 1))
+    : [];
+  for (const [index, file] of optionBriefFiles.entries()) {
+    fs.writeFileSync(file, optionBrief(briefContext, index + 1));
+  }
   const context = [{
     file: `state/workflow/stages/${paths.stage}/${path.basename(paths.workerBriefFile)}`,
     absolute: paths.workerBriefFile,
@@ -399,16 +361,25 @@ function prepare(options) {
     approach: options.approach || null,
     brandMode: options.kind === 'solutions' ? brandMode : null,
     diversityMode: archetypeAssignment ? archetypeAssignment.diversityMode : null,
+    register: archetypeAssignment ? archetypeAssignment.register : null,
+    archetypeSeed: archetypeAssignment ? archetypeAssignment.seed : null,
+    rerollCount: rerollState.rerollCount,
+    rerollExcludedHistory: rerollState.excludeIds,
+    shownHistory: rerollState.shownHistory,
     archetypes: archetypeAssignment
       ? archetypeAssignment.archetypes.map((entry) => ({
         id: entry.id,
         name: entry.name,
         mode: entry.mode,
         axes: entry.axes,
+        ...(entry.visualAxis ? { visualAxis: entry.visualAxis } : {}),
+        ...(entry.direction ? { object: entry.direction.object } : {}),
         source: entry.source,
       }))
       : null,
     archetypeAssignment: archetypeAssignment ? archetypeAssignment.assignment : null,
+    directionMessage: archetypeAssignment ? archetypeAssignment.message || null : null,
+    conventionalCount: archetypeAssignment ? archetypeAssignment.conventionalCount || 0 : 0,
     baselineAxes: archetypeAssignment ? archetypeAssignment.baselineAxes || null : null,
     runDir: paths.runDir,
     profile: {
@@ -427,6 +398,7 @@ function prepare(options) {
     diversitySelectors,
     knownCssVariables,
     outputs,
+    optionBriefs: optionBriefFiles.map((file) => path.basename(file)),
     sources,
     contextManifest: path.relative(paths.workflowDir, paths.contextFile),
   };
@@ -440,12 +412,35 @@ function prepare(options) {
     contextFile: paths.contextFile,
     fragmentDir: paths.fragmentDir,
     workerBriefFile: paths.workerBriefFile,
+    optionBriefFiles: optionBriefFiles.length ? optionBriefFiles : null,
+    archetypes: contract.archetypes ? contract.archetypes.map((entry) => entry.id) : null,
+    archetypeSeed: contract.archetypeSeed,
+    register: contract.register,
+    rerollCount: contract.rerollCount,
     contextSources: uniqueContext.map(({ absolute, role, primary = false }) => ({ absolute, role, primary })),
     contextBytes: contextManifest.totals.bytes,
     contextByRole: contextManifest.totals.byRole,
     outputs,
   };
   record(paths.stateDir, EVENTS.WORKFLOW_PREPARED, result);
+  return result;
+}
+
+function missingStyleFragments(paths, output) {
+  return [output.fragments.styles, ...optionStyleNames(output)]
+    .filter((name) => !fs.existsSync(path.join(paths.fragmentDir, name)));
+}
+
+async function look(options) {
+  const result = await lookCommand.look({
+    runDir: options.runDir,
+    stage: options.stage,
+    option: options.option,
+    chromePath: options.chrome,
+    skillDir: SKILL_DIR,
+    pageTemplateFile: PAGE_TEMPLATE,
+  });
+  if (result.status !== 'looked') process.exitCode = 1;
   return result;
 }
 
@@ -468,15 +463,18 @@ function select(options) {
   }
   const screenName = output.fragments.screens[options.choice - 1];
   const screenFile = path.join(paths.fragmentDir, screenName);
-  const stylesFile = path.join(paths.fragmentDir, output.fragments.styles);
   const captions = validateCaptions(
     readJson(path.join(paths.fragmentDir, output.fragments.captions), `${output.file} captions`),
     output.screenCount,
     contract.archetypes || null,
   );
-  if (!fs.existsSync(screenFile) || !fs.existsSync(stylesFile)) throw new Error('selected direction fragments are incomplete');
+  if (!fs.existsSync(screenFile) || missingStyleFragments(paths, output).length > 0) {
+    throw new Error('selected direction fragments are incomplete');
+  }
   assertScreenFragment(fs.readFileSync(screenFile, 'utf8'), contract.profile.pageClass);
-  fs.writeFileSync(paths.selectionStylesFile, `${outputStyles(paths, output).trim()}\n`);
+  // The handoff carries the chosen option's styles, not its rejected peers'.
+  const chosenOption = optionStyleNames(output).length ? options.choice : null;
+  fs.writeFileSync(paths.selectionStylesFile, `${composedStyles(paths.fragmentDir, output, chosenOption).trim()}\n`);
   const selection = {
     version: CONTRACT_VERSION,
     selectedAt: new Date().toISOString(),
@@ -514,8 +512,8 @@ function assemble(options) {
     assertImmutableFragments(paths, output);
     const screenFiles = output.fragments.screens.map((name) => path.join(paths.fragmentDir, name));
     const captionsFile = path.join(paths.fragmentDir, output.fragments.captions);
-    const stylesFile = path.join(paths.fragmentDir, output.fragments.styles);
-    if (screenFiles.some((file) => !fs.existsSync(file)) || !fs.existsSync(captionsFile) || !fs.existsSync(stylesFile)) {
+    if (screenFiles.some((file) => !fs.existsSync(file)) || !fs.existsSync(captionsFile)
+      || missingStyleFragments(paths, output).length > 0) {
       throw new Error(`output fragments are incomplete for ${output.file}`);
     }
     const screens = screenFiles.map((file) => fs.readFileSync(file, 'utf8'));
@@ -528,7 +526,7 @@ function assemble(options) {
     const html = assembleDocument(
       pageTemplate,
       content,
-      outputStyles(paths, output),
+      composedStyles(paths.fragmentDir, output),
     );
     pending.push({ output, html, target: path.join(paths.screenDir, output.file) });
   }
@@ -551,24 +549,6 @@ function assemble(options) {
   return result;
 }
 
-function runQa(profileDir, files) {
-  const result = spawnSync(process.execPath, [
-    path.join(SKILL_DIR, 'scripts', 'run-qa-gate.mjs'),
-    '--json', '--profile', profileDir, ...files,
-  ], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-  try {
-    return { processExit: result.status, ...JSON.parse(result.stdout) };
-  } catch {
-    return {
-      processExit: result.status,
-      errors: 1,
-      warnings: 0,
-      files: [],
-      parserError: result.stderr || result.stdout || 'QA gate returned no JSON',
-    };
-  }
-}
-
 async function validate(options) {
   const started = performance.now();
   if (!options.runDir || !options.stage) throw new Error('validate requires --run-dir and --stage');
@@ -582,9 +562,8 @@ async function validate(options) {
     const screenFile = path.join(paths.screenDir, output.file);
     const screenFiles = output.fragments.screens.map((name) => path.join(paths.fragmentDir, name));
     const captionsFile = path.join(paths.fragmentDir, output.fragments.captions);
-    const stylesFile = path.join(paths.fragmentDir, output.fragments.styles);
     if (!fs.existsSync(screenFile) || screenFiles.some((file) => !fs.existsSync(file))
-      || !fs.existsSync(captionsFile) || !fs.existsSync(stylesFile)) {
+      || !fs.existsSync(captionsFile) || missingStyleFragments(paths, output).length > 0) {
       findings.push({ code: 'missing-artifact', file: output.file, message: 'assembled output or fragment is missing' });
       continue;
     }
@@ -597,7 +576,7 @@ async function validate(options) {
       expected = assembleDocument(
         pageTemplate,
         presentationContent(screens, captions),
-        outputStyles(paths, output),
+        composedStyles(paths.fragmentDir, output),
       );
     } catch (error) {
       findings.push({ code: 'fragment-contract', file: output.file, message: error.message });
@@ -617,8 +596,9 @@ async function validate(options) {
       }
     }
     findings.push(...document.findings);
+    findings.push(...optionScopeFindings(paths.fragmentDir, output).map((finding) => ({ ...finding, file: output.file })));
     if (!(contract.kind === 'solutions' && contract.approach === 'rework')) {
-      for (const variable of unresolvedCssVariables(outputStyles(paths, output), contract.knownCssVariables || [])) {
+      for (const variable of unresolvedCssVariables(composedStyles(paths.fragmentDir, output), contract.knownCssVariables || [])) {
         findings.push({
           code: 'unresolved-css-variable',
           file: output.file,
@@ -633,7 +613,7 @@ async function validate(options) {
       const quality = solutionQualityReport({
         sourceContent,
         screens,
-        styles: fs.readFileSync(stylesFile, 'utf8'),
+        styles: variantStyles(paths.fragmentDir, output),
         brandMode: contract.brandMode || 'preserve',
         brandIdentitySelectors: contract.brandIdentitySelectors || [],
         diversitySelectors: contract.diversitySelectors || [],
@@ -660,18 +640,27 @@ async function validate(options) {
         expectedScreens: output.screenCount,
         chromePath: options.chrome,
         screenshotPath: path.join(paths.renderDir, `${output.file}.png`),
+        blindScreenshotPath: output.screenCount > 1
+          ? path.join(paths.renderDir, `${output.file}.blind.png`)
+          : null,
       }),
     });
   }
+  const craftWarnings = [];
   for (const check of browserChecks) {
     if (check.status === 'failed') {
       for (const message of check.findings) findings.push({ code: 'browser-contract', file: check.file, message });
     } else if (check.status === 'unavailable' && !options.allowBrowserUnavailable) {
       findings.push({ code: 'browser-unavailable', file: check.file, message: check.reason });
     }
+    for (const item of check.craftFindings || []) {
+      if (item.severity === 'warning') craftWarnings.push({ ...item, file: check.file });
+    }
     if (check.metrics && contract.archetypes) {
-      findings.push(...visualOverlapFindings(contract.archetypes, check.metrics.screenSignatures)
-        .map((finding) => ({ ...finding, file: check.file })));
+      const overlaps = visualOverlapFindings(contract.archetypes, check.metrics.screenSignatures)
+        .map((finding) => ({ ...finding, file: check.file }));
+      findings.push(...overlaps.filter((item) => item.severity !== 'warning'));
+      craftWarnings.push(...overlaps.filter((item) => item.severity === 'warning'));
     }
   }
   const result = {
@@ -682,6 +671,7 @@ async function validate(options) {
     durationMs: Math.round(performance.now() - started),
     contractSha256: sha256File(paths.contractFile),
     findings,
+    craftWarnings,
     documents,
     solutionQuality,
     qa,
@@ -737,6 +727,7 @@ function report(options) {
       byRole: context.totals.byRole,
     },
     tokens: tokenUsage,
+    looks: lookCommand.lookCounts(events, paths.stage),
     stages: {
       prepareMs: stageEvent(EVENTS.WORKFLOW_PREPARED)?.durationMs ?? null,
       assembleMs: stageEvent(EVENTS.WORKFLOW_ASSEMBLED)?.durationMs ?? null,
@@ -744,6 +735,7 @@ function report(options) {
     },
     validation: result ? {
       findings: result.findings.length,
+      craftWarnings: Array.isArray(result.craftWarnings) ? result.craftWarnings.length : 0,
       qaErrors: result.qa.errors,
       qaWarnings: result.qa.warnings,
       browser: result.browser.map(({ file, status }) => ({ file, status })),
@@ -764,6 +756,11 @@ function report(options) {
   return usage;
 }
 
+function shown(options) {
+  if (!options.runDir) throw new Error('shown requires --run-dir');
+  return { status: 'listed', shown: shownDirections(options.runDir) };
+}
+
 async function main() {
   const { command, options } = parseArgs(process.argv.slice(2));
   if (command === '--help' || command === '-h' || options.help || !command) {
@@ -773,9 +770,11 @@ async function main() {
   let result;
   if (command === 'prepare') result = prepare(options);
   else if (command === 'select') result = select(options);
+  else if (command === 'look') result = await look(options);
   else if (command === 'assemble') result = assemble(options);
   else if (command === 'validate') result = await validate(options);
   else if (command === 'report') result = report(options);
+  else if (command === 'shown') result = shown(options);
   else throw new Error(`unknown workflow command: ${command}`);
   console.log(JSON.stringify(result, null, 2));
 }

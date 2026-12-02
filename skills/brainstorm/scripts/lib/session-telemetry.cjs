@@ -12,6 +12,7 @@ const EVENTS = Object.freeze({
   SCREEN_SERVED: 'screen-served',
   QA_COMPLETED: 'qa-completed',
   WORKFLOW_PREPARED: 'workflow-prepared',
+  WORKFLOW_LOOKED: 'workflow-looked',
   WORKFLOW_ASSEMBLED: 'workflow-assembled',
   WORKFLOW_VALIDATED: 'workflow-validated',
   WORKFLOW_USAGE_RECORDED: 'workflow-usage-recorded',

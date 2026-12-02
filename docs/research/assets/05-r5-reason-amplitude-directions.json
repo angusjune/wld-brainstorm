@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "message": "Your '前 30 天 0 利息' is still set exactly where you left it, so just carry on, and '优惠年利率 7.2%' is one move away.",
+  "archetypes": [
+    {
+      "id": "resting-wheel",
+      "name": "Picker Wheel At Rest",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "typography",
+      "intent": "Breaks the two-row, two-size offer lockup (a 14px kicker stacked over a 26px value, set twice in two cards): each offer becomes 1 line at 1 size, 26px semibold, and the only difference between them is what the wheel does to the line, the chosen line lying flat in a 72px band at 0.9 ink and the other being the identical line rolled one notch away, standing about 55% as tall at about 0.3 ink, so cards go from 2 to 0 and gold controls from 2 to 1. The object is the WeChat-native picker wheel: a 335px-wide drum seen through a window about 180px tall (22% of the 812px frame) with a fixed selection band across it. It says the message because a picker wheel always rests on the value you last set, and the other value is visibly one notch away on the same drum.",
+      "moves": [
+        "Draw the drum, not a list: one window 335px wide and 170-190px tall, radius 20px, filled #F5F5F5 with a vertical shade that is lightest at the band and reaches about 6% black at the far edge of the receding side, so the surface reads as curving away from the viewer. It is the only surface in the page body.",
+        "Lay a fixed selection band across the window: 72px tall, full window width, white, bounded by two 0.5px hairlines and lifted with var(--wld-shadow-card). Show one full 72px receding slot on one side of the band and only a 24-32px lip of empty drum on the other side. Do not invent a third row to fill the lip.",
+        "Set '前 30 天 0 利息' as one line in the band: 26px semibold, 0.9 ink, digits in var(--wld-font-number). Set '优惠年利率 7.2%' as the same line at the same 26px, then roll it: a perspective rotateX of 50-58 degrees hinged on the band's edge so it stands about 55% as tall, at 0.28-0.32 ink. No kicker row and no second type size anywhere on the wheel.",
+        "One gold control: the production small '借钱' pill (wld-btn-s, about 32px high) fixed at the trailing end of the band, so the band reads line then button. The button belongs to the band, not to the line: the wheel rolls beneath it.",
+        "Marker '上次选择' at 11-12px, 0.5 ink, attached to the chosen line and travelling with it. Leave '预估可借' and '¥60000' at production size (14px label, 44px amount) and drop the '新用户优惠 2 选 1' heading, since the wheel already shows there are two.",
+        "Tap or drag on the receding line rolls the drum one notch in about 300ms: '优惠年利率 7.2%' comes flat into the band under the same '借钱', and '前 30 天 0 利息' rolls away carrying its marker."
+      ],
+      "avoid": "A centred stack of text rows on white with a switch pill under it (already rejected as a christmas tree), or two plain list rows with one highlighted. If the curvature shade, the raised band and the foreshortened line are not all three visible, it is not a wheel. Do not enlarge the '0' beyond 26px.",
+      "requires": {}
+    },
+    {
+      "id": "docked-circle",
+      "name": "Docked Borrow Circle",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "emphasis",
+      "intent": "Breaks the habit that each offer card carries its own small gold pill (2 pills of about 32px): there is exactly 1 gold control on the screen, the home screen's circle at its production 84px, seated in a round bay about 100px across cut into the chosen card with its centre on the card's edge (42px inside, 42px hanging out), while the other card shows the same bay empty. The object is a socket and its plug: two identical cards that each have a seat, and one gold circle that can only be in one of them. It says the message because the only borrow button on the screen is already sitting in the offer you picked, and the empty seat of the same size in the other offer shows exactly where it would go.",
+      "moves": [
+        "Keep the two production cards exactly as they are: side by side, equal width, 10px gap, 16px radius, 14px kicker over 26px value, the '新用户优惠 2 选 1' heading above them. Remove both small gold pills. Size, type and surface are identical on the two cards.",
+        "Cut a round bay into the same edge of each card: 96-100px across, centred on that edge, so the card's outline and shadow follow the curve (a mask with a drop-shadow on a wrapper, not a white disc pasted on top). The bay leaves a 6-8px ring of page showing between the card and the circle.",
+        "Seat one 84px gold circle '借钱' (wld-btn-circle, 18px semibold label) in the chosen card's bay, centred on the card's edge: half inside the card's footprint, half outside. It is the only gold on the screen and the largest single shape in the pair.",
+        "Leave the other card's bay empty: the cut, plus one 0.5px ring of 84px diameter in rgba(0,0,0,0.16) marking the seat. No label, no ghost button, no gold tint inside it.",
+        "Marker '上次选择' at 11-12px, 0.5 ink, on the chosen card only. Do not dim, shrink or flatten the other card: the circle alone carries the difference.",
+        "Tap anywhere on the other card: the circle rolls sideways into the empty bay (one card width plus the 10px gap, about 300ms) and leaves its 0.5px ring behind in the first card. Tap the circle to borrow."
+      ],
+      "avoid": "Two cards with one gold pill and one outline pill, or a circle floating centred below both cards with no bay (that is the plain home screen with two labels above it). Do not grow the circle past 84px and do not print the offer on it.",
+      "requires": {}
+    },
+    {
+      "id": "pulled-drawers",
+      "name": "One Drawer Open",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "spacing",
+      "intent": "Breaks the centred column held inside 20-30px side margins: both offers are anchored to the same screen edge with 0px margin and square corners on that side, and how far each is pulled out is the only difference between them, 319px (85% of the 375px width) for the chosen one against 96px (26%) for the other, at one shared height of about 108px. The object is a pair of drawers set in the edge of the screen: equal fronts, one pulled out with the borrow button inside it, one pushed in with only its label showing. It says the message because the drawer you opened last time is still open, and the other is plainly a closed drawer of the same kind that pulls out the same way.",
+      "moves": [
+        "Two bars of identical height, 104-112px, stacked with a 12px gap, both growing out of the same screen edge: flush to it, 0px margin, square corners on the edge side, 24px radius on the free end. Together they take about 230px (28% of the frame).",
+        "The chosen bar extends 319px, leaving 56px of page beyond its free end. The other bar extends 96px, leaving 279px of page empty beside it; keep that space empty. Extension ratio about 3.3 to 1; height, radius, surface and shadow do not differ.",
+        "Make them objects: white fronts with var(--wld-shadow-elevated) and a 0.5px hairline outline, on a page body the builder may leave white or set to #F5F5F5, and at each free end one vertical grabber 4px wide and 28-32px tall in rgba(0,0,0,0.16), the bottom-sheet handle turned on its side.",
+        "Inside the open drawer, one row: the production lockup ('前 30 天' at 14px over '0 利息' at 26px semibold) with marker '上次选择' at 11-12px, 0.5 ink, next to the kicker, and one gold pill '借钱' about 40px high. Inside the shut drawer: '优惠年利率' at 11-12px, 0.5 ink, over '7.2%' at 20px semibold, and nothing else.",
+        "Leave '预估可借' and '¥60000' at production size and drop the '新用户优惠 2 选 1' heading. 1 gold control on the screen.",
+        "Tap the shut drawer: it slides out to 319px and gains the gold '借钱' while the open one slides back to 96px, both moving together in about 350ms. The marker stays with '前 30 天 0 利息' whether that drawer is open or shut."
+      ],
+      "avoid": "Two inset cards of different widths with margin on both sides (a bar chart on white), or a full-width card with a small chip under it. If the bars do not touch the screen edge with square corners, or if their heights differ, the drawer reading is lost. Do not anchor them to opposite edges and do not fill the empty space beside the shut drawer.",
+      "requires": {}
+    },
+    {
+      "id": "turned-corner",
+      "name": "Turned Corner Sheet",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "surface",
+      "intent": "Breaks the habit that every surface is a flat, one-sided rectangle with four identical corners, one per offer: the cards go from 2 to 1, a single sheet 335px wide and about 240px tall (30% of the frame) with the chosen offer on its face, and one corner is folded over along a 45-degree crease with 120px legs (about 9% of the sheet's area) to show the reverse side, which carries the other offer. The object is a two-sided sheet of paper lying face up with one corner turned. It says the message because a card lies with the side you chose facing up, and the turned corner both proves there is another side and shows what is printed on it.",
+      "moves": [
+        "One white sheet, 335px wide and 232-248px tall, 16-20px radius on its three intact corners, production card shadow and hairline, on the white production page. Face content at production sizes: marker '上次选择' at 11-12px, '前 30 天' at 14px, '0 利息' at 26px semibold, and one gold pill '借钱' 44-48px high. Do not enlarge the '0'.",
+        "Fold one corner, whichever clears the lockup and the button: a straight 45-degree crease with both legs 112-120px. Clip the sheet's outline along the crease so the page shows through where the corner used to be, and make the sheet's shadow follow the clipped shape.",
+        "The flap is a right triangle lying on the face with its right angle pointing into the sheet. It is the reverse side: fill one step darker than the face (#F5F5F5 shading to about #EDEDED toward the crease), a 0.5px lighter line along the crease, and a soft shadow cast onto the face (about 0 4px 12px at 8% black). A crisp fold, not a curl: no glossy gradient, no rounded page-peel.",
+        "Print the other offer upright on the flap near its right angle: '优惠年利率' at 11px, 0.5 ink, over '7.2%' at 20px semibold, 0.9 ink. No button, no gold and no icon on the flap.",
+        "Drop the '新用户优惠 2 选 1' heading and leave '预估可借' and '¥60000' at production size. 1 gold control on the screen.",
+        "Tap the flap: the whole sheet turns over about its vertical axis (rotateY 180 degrees, about 400ms). The '优惠年利率 7.2%' face comes up with its own gold '借钱', and the turned corner now shows '前 30 天' over '0 利息' with the marker '上次选择'."
+      ],
+      "avoid": "A corner ribbon or badge laid on an intact card (the production '限1笔' tag), a small second card overlapping the corner, or a decorative dog-ear under 80px with nothing printed on it. The sheet's outline must actually lose its corner. Do not tint the reverse side gold.",
+      "requires": {}
+    }
+  ]
+}

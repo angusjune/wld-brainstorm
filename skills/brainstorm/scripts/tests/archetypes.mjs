@@ -41,10 +41,16 @@ test('shared catalog', async (t) => {
     }
   });
 
-  await t.test('visual archetypes inherit both axes', () => {
+  await t.test('visual archetypes inherit both axes and claim every visualAxis', () => {
+    const claimedVisual = new Set();
     for (const entry of catalog.archetypes.filter((item) => item.mode === 'visual')) {
       assert.equal(entry.axes.focus, 'inherit', entry.id);
       assert.equal(entry.axes.commitment, 'inherit', entry.id);
+      assert.ok(catalog.visualAxes.includes(entry.visualAxis), `${entry.id} visualAxis`);
+      claimedVisual.add(entry.visualAxis);
+    }
+    for (const axis of catalog.visualAxes) {
+      assert.ok(claimedVisual.has(axis), `no visual archetype claims visualAxis "${axis}"`);
     }
   });
 
@@ -94,6 +100,24 @@ test('the diversity rule', async (t) => {
     assert.equal(report.status, 'passed');
   });
 
+  await t.test('rejects two visual archetypes sharing a visualAxis', () => {
+    const report = validateArchetypeSet([
+      { id: 'v1', mode: 'visual', axes: { focus: 'inherit', commitment: 'inherit' }, visualAxis: 'surface' },
+      { id: 'v2', mode: 'visual', axes: { focus: 'inherit', commitment: 'inherit' }, visualAxis: 'surface' },
+    ]);
+    assert.equal(report.status, 'blocked');
+    assert.ok(report.findings.some((finding) => finding.code === 'archetype-visual-axis-collision'));
+  });
+
+  await t.test('accepts two attention devices in one set: they differ by device, not by lever', () => {
+    const report = validateArchetypeSet([
+      { id: 'd1', mode: 'visual', axes: { focus: 'inherit', commitment: 'inherit' }, visualAxis: 'signal' },
+      { id: 'd2', mode: 'visual', axes: { focus: 'inherit', commitment: 'inherit' }, visualAxis: 'signal' },
+      { id: 'v1', mode: 'visual', axes: { focus: 'inherit', commitment: 'inherit' }, visualAxis: 'surface' },
+    ]);
+    assert.equal(report.status, 'passed');
+  });
+
   await t.test('rejects the same archetype twice', () => {
     const report = validateArchetypeSet([
       { id: 'a', mode: 'ux', axes: { focus: 'single-object', commitment: 'focal' } },
@@ -104,18 +128,135 @@ test('the diversity rule', async (t) => {
 });
 
 test('assignment', async (t) => {
-  await t.test('every diversity mode resolves a legal set of three', () => {
-    for (const mode of ['ux', 'visual', 'mixed']) {
-      const result = assignArchetypes({ catalog, count: 3, diversityMode: mode });
-      assert.equal(result.archetypes.length, 3, mode);
-      assert.equal(validateArchetypeSet(result.archetypes).status, 'passed', mode);
+  await t.test('defaults to three options and mixed yields two ux and one visual', () => {
+    const result = assignArchetypes({ catalog, diversityMode: 'mixed' });
+    assert.equal(result.archetypes.length, 3);
+    assert.equal(result.archetypes.filter((entry) => entry.mode === 'ux').length, 2);
+    assert.equal(result.archetypes.filter((entry) => entry.mode === 'visual').length, 1);
+    assert.equal(validateArchetypeSet(result.archetypes).status, 'passed');
+  });
+
+  await t.test('mixed mode yields one ux option and one visual for two options', () => {
+    const { archetypes: set } = assignArchetypes({ catalog, count: 2, diversityMode: 'mixed' });
+    assert.equal(set.filter((entry) => entry.mode === 'ux').length, 1);
+    assert.equal(set.filter((entry) => entry.mode === 'visual').length, 1);
+  });
+
+  await t.test('every diversity mode resolves a legal set of two and three', () => {
+    for (const count of [2, 3]) {
+      for (const mode of ['ux', 'visual', 'mixed']) {
+        const result = assignArchetypes({ catalog, count, diversityMode: mode });
+        assert.equal(result.archetypes.length, count, `${mode}:${count}`);
+        assert.equal(validateArchetypeSet(result.archetypes).status, 'passed', `${mode}:${count}`);
+      }
     }
   });
 
-  await t.test('mixed mode yields two ux options and one visual', () => {
+  await t.test('mixed mode yields two ux options and one visual for three options', () => {
     const { archetypes: set } = assignArchetypes({ catalog, count: 3, diversityMode: 'mixed' });
     assert.equal(set.filter((entry) => entry.mode === 'ux').length, 2);
     assert.equal(set.filter((entry) => entry.mode === 'visual').length, 1);
+  });
+
+  await t.test('seeded rolling reproduces per seed and varies across seeds', () => {
+    const a1 = assignArchetypes({ catalog, count: 2, diversityMode: 'mixed', seed: 'run-alpha:solutions' });
+    const a2 = assignArchetypes({ catalog, count: 2, diversityMode: 'mixed', seed: 'run-alpha:solutions' });
+    assert.equal(a1.assignment, 'seeded');
+    assert.deepEqual(a1.archetypes.map((entry) => entry.id), a2.archetypes.map((entry) => entry.id));
+
+    const seenPairs = new Set();
+    for (let i = 0; i < 12; i += 1) {
+      const rolled = assignArchetypes({ catalog, count: 2, diversityMode: 'mixed', seed: `run-${i}:solutions` });
+      seenPairs.add(rolled.archetypes.map((entry) => entry.id).join('+'));
+    }
+    assert.ok(seenPairs.size >= 4, `expected seeded rolls to diversify across runs; got ${seenPairs.size} unique pair(s)`);
+  });
+
+  await t.test('reroll exclusion eliminates previously shown archetypes', () => {
+    const first = assignArchetypes({ catalog, count: 2, diversityMode: 'mixed', seed: 'reroll-test:0' });
+    const firstIds = first.archetypes.map((entry) => entry.id);
+    const second = assignArchetypes({
+      catalog,
+      count: 2,
+      diversityMode: 'mixed',
+      seed: 'reroll-test:1',
+      excludeIds: firstIds,
+    });
+    for (const id of firstIds) {
+      assert.ok(!second.archetypes.some((entry) => entry.id === id), `reroll repeated ${id}`);
+    }
+    assert.equal(second.poolExhausted, false);
+
+    // Exhausting all visual archetypes falls back cleanly without throwing.
+    const allVisualIds = catalog.archetypes.filter((entry) => entry.mode === 'visual').map((entry) => entry.id);
+    const exhausted = assignArchetypes({
+      catalog,
+      count: 2,
+      diversityMode: 'visual',
+      seed: 'reroll-test:exhausted',
+      excludeIds: allVisualIds,
+    });
+    assert.equal(exhausted.archetypes.length, 2);
+    assert.equal(exhausted.poolExhausted, true);
+  });
+
+  await t.test('attention-device archetypes are rolled only when a roll prefers them', () => {
+    for (let round = 0; round < 12; round += 1) {
+      const plain = assignArchetypes({ catalog, count: 5, diversityMode: 'visual', seed: `signal-test:${round}` });
+      assert.ok(plain.archetypes.every((entry) => entry.visualAxis !== 'signal'), `round ${round} rolled a device`);
+      const preferred = assignArchetypes({
+        catalog,
+        count: 2,
+        diversityMode: 'visual',
+        register: 'safer',
+        seed: `signal-test:${round}`,
+        preferVisualAxes: ['signal'],
+      });
+      assert.deepEqual(preferred.archetypes.map((entry) => entry.visualAxis), ['signal', 'signal'], 'two conventional options are two devices');
+      assert.notEqual(preferred.archetypes[0].id, preferred.archetypes[1].id);
+      const four = assignArchetypes({
+        catalog,
+        count: 4,
+        diversityMode: 'visual',
+        register: 'safer',
+        seed: `signal-test:${round}`,
+        preferVisualAxes: ['signal'],
+      });
+      assert.deepEqual(four.archetypes.slice(0, 3).map((entry) => entry.visualAxis), ['signal', 'signal', 'signal']);
+      assert.ok(['surface', 'spacing'].includes(four.archetypes[3].visualAxis), 'past the devices, the roll falls back to a safer restyle');
+    }
+    const named = assignArchetypes({ catalog, count: 1, diversityMode: 'visual', requested: ['status-tag'] });
+    assert.equal(named.archetypes[0].id, 'status-tag');
+  });
+
+  await t.test('register steers safer vs bolder relative to baseline axes', () => {
+    const homeBaseline = { focus: 'single-object', commitment: 'focal' };
+    const safer = assignArchetypes({
+      catalog,
+      count: 2,
+      diversityMode: 'mixed',
+      seed: 'register-test',
+      register: 'safer',
+      baselineAxes: homeBaseline,
+    });
+    const bolder = assignArchetypes({
+      catalog,
+      count: 2,
+      diversityMode: 'mixed',
+      seed: 'register-test',
+      register: 'bolder',
+      baselineAxes: homeBaseline,
+    });
+    // status-first shares focus: single-object (distance 1 from baseline).
+    const saferUx = safer.archetypes.find((entry) => entry.mode === 'ux');
+    const bolderUx = bolder.archetypes.find((entry) => entry.mode === 'ux');
+    assert.equal(saferUx.axes.focus, 'single-object');
+    assert.notEqual(bolderUx.axes.focus, 'single-object');
+    assert.notEqual(bolderUx.axes.commitment, 'focal');
+    const saferVis = safer.archetypes.find((entry) => entry.mode === 'visual');
+    const bolderVis = bolder.archetypes.find((entry) => entry.mode === 'visual');
+    assert.ok(['surface', 'spacing'].includes(saferVis.visualAxis));
+    assert.ok(['emphasis', 'typography', 'grouping'].includes(bolderVis.visualAxis));
   });
 
   await t.test('is deterministic, so a run reproduces', () => {
@@ -197,6 +338,16 @@ test('profile extension', async (t) => {
       archetypes: [],
     }, (profileDir) => {
       assert.throws(() => loadArchetypes({ skillDir: SKILL_DIR, profileDir }), /must not redeclare axes/);
+    });
+  });
+
+  await t.test('may not redeclare the shared visualAxes vocabulary', () => {
+    withProfileCatalog({
+      schemaVersion: 1,
+      visualAxes: ['whatever'],
+      archetypes: [],
+    }, (profileDir) => {
+      assert.throws(() => loadArchetypes({ skillDir: SKILL_DIR, profileDir }), /must not redeclare visualAxes/);
     });
   });
 
@@ -375,6 +526,33 @@ test('visual overlap', async (t) => {
       { id: 'ledger-first', mode: 'ux' },
     ];
     assert.deepEqual(visualOverlapFindings(uxOnly, [distinct[0], { ...distinct[0] }, distinct[1]]), []);
+  });
+
+  await t.test('flags two visual options matching each other on every field', () => {
+    const visualOnly = [
+      { id: 'quiet-native', mode: 'visual' },
+      { id: 'tonal-contrast', mode: 'visual' },
+    ];
+    const findings = visualOverlapFindings(visualOnly, [distinct[0], { ...distinct[0] }]);
+    assert.equal(findings.length, 1);
+    assert.equal(findings[0].code, 'visual-peer-overlap');
+    assert.equal(findings[0].severity, undefined, 'two catalog options with one layout signature block validation');
+    // A direction invented for the run may differ in ways the signature cannot measure: a warning only.
+    const withInvented = [visualOnly[0], { ...visualOnly[1], id: 'drawn-ring', source: 'run' }];
+    const soft = visualOverlapFindings(withInvented, [distinct[0], { ...distinct[0] }]);
+    assert.equal(soft.length, 1);
+    assert.equal(soft[0].severity, 'warning');
+    assert.match(soft[0].message, /design review decides/);
+    // Two attention devices keep the production layout on purpose: no finding.
+    const devices = [
+      { id: 'callout', mode: 'visual', visualAxis: 'signal' },
+      { id: 'status-tag', mode: 'visual', visualAxis: 'signal' },
+    ];
+    assert.deepEqual(visualOverlapFindings(devices, [distinct[0], { ...distinct[0] }]), []);
+    // A device beside a restyle with the same signature still blocks.
+    const deviceAndRestyle = [devices[0], { id: 'quiet-native', mode: 'visual', visualAxis: 'surface' }];
+    assert.equal(visualOverlapFindings(deviceAndRestyle, [distinct[0], { ...distinct[0] }]).length, 1);
+    assert.equal(findings[0].screen, 2);
   });
 
   await t.test('stays quiet when the browser returned no signatures', () => {

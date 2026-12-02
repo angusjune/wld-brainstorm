@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { isAttentionDevice } = require('./archetypes.cjs');
 const { readProfileConfig } = require('./profile-selection.cjs');
 
 const CONTRACT_VERSION = 4;
@@ -74,6 +75,7 @@ function workflowPaths(runDir, stage) {
     workflowDir: stageDir,
     fragmentDir: path.join(stageDir, 'fragments'),
     renderDir: path.join(stageDir, 'renders'),
+    lookDir: path.join(stageDir, 'looks'),
     contractFile: path.join(stageDir, CONTRACT_FILENAME),
     contextFile: path.join(stageDir, CONTEXT_FILENAME),
     resultFile: path.join(stageDir, RESULT_FILENAME),
@@ -82,6 +84,8 @@ function workflowPaths(runDir, stage) {
     selectionStylesFile: path.join(stageDir, SELECTION_STYLES_FILENAME),
     designContextFile: path.join(stageDir, DESIGN_CONTEXT_FILENAME),
     workerBriefFile: path.join(stageDir, WORKER_BRIEF_FILENAME),
+    optionBriefFile: (option) => path.join(stageDir, `worker-brief.option-${option}.md`),
+    directionsFile: path.join(stageDir, 'directions.json'),
     serverInfoFile: path.join(absoluteRunDir, 'state', 'server-info.json'),
   };
 }
@@ -170,7 +174,7 @@ function phoneSlide(screen, caption) {
 
 function initialScreen(sourceContent, index, options = {}) {
   return options.scaffoldOnly
-    ? `<div class="${options.pageClass}">\n  <!-- WORKFLOW_SCREEN_${index + 1}: replace this root with an adapted selection from the prepared source template -->\n</div>\n`
+    ? `<div class="${options.pageClass} brainstorm-option-${index + 1}">\n  <!-- WORKFLOW_SCREEN_${index + 1}: replace this root with an adapted selection from the prepared source template -->\n</div>\n`
     : `${sourceContent.trim()}\n`;
 }
 
@@ -225,17 +229,22 @@ function indent(text, spaces) {
   return text.split('\n').map((line) => `${prefix}${line}`).join('\n');
 }
 
-function fragmentNames(outputFile, screenCount) {
+function fragmentNames(outputFile, screenCount, { perOptionStyles = false } = {}) {
   const stem = outputFile.slice(0, -'.html'.length);
   return {
     screens: Array.from({ length: screenCount }, (_, index) => `${stem}.screen-${index + 1}.html`),
     captions: `${stem}.captions.json`,
     baseStyles: `${stem}.base.css`,
     styles: `${stem}.styles.css`,
+    // One style fragment per option, so each option can be authored and
+    // rendered alone. `styles` stays the fragment every option shares.
+    ...(perOptionStyles && screenCount > 1
+      ? { optionStyles: Array.from({ length: screenCount }, (_, index) => `${stem}.option-${index + 1}.css`) }
+      : {}),
   };
 }
 
-function normalizeOutputs(outputs) {
+function normalizeOutputs(outputs, options = {}) {
   if (!Array.isArray(outputs) || outputs.length === 0) throw new Error('at least one output is required');
   const seen = new Set();
   return outputs.map((output) => {
@@ -246,7 +255,7 @@ function normalizeOutputs(outputs) {
     }
     if (seen.has(file)) throw new Error(`duplicate output: ${file}`);
     seen.add(file);
-    return { file, screenCount, fragments: fragmentNames(file, screenCount) };
+    return { file, screenCount, fragments: fragmentNames(file, screenCount, options) };
   });
 }
 
@@ -310,7 +319,7 @@ function compactDesignContext({
     cssVariables: knownCssVariables,
     variants: Array.from({ length: screenCount }, (_, index) => `.brainstorm-option-${index + 1}`),
     variationContract: [
-      'Create three useful alternatives whose differences are evident in the rendered screens or interactions.',
+      `Create ${screenCount} useful alternatives whose differences are evident in the rendered screens or interactions.`,
       'Scope every rule below one variant selector.',
       'Reorder, regroup, merge, or introduce components when that improves the decision model.',
       'Preserve required values, assets, actions, legal text, chrome, and brand identity anchors.',
@@ -355,6 +364,10 @@ function domStructureFingerprint(content) {
   return sha256Buffer(outline.join('>'));
 }
 
+function isNeutralAlphaLiteral(value) {
+  return /^rgba\(\s*(?:0\s*,\s*0\s*,\s*0|255\s*,\s*255\s*,\s*255)\s*,\s*0?\.\d+\s*\)$/i.test(value.trim());
+}
+
 function solutionQualityReport({
   sourceContent,
   screens,
@@ -369,11 +382,12 @@ function solutionQualityReport({
   if (auditColorLiterals) {
     const literals = [...new Set([
       ...styles.matchAll(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/gi),
-    ].map((match) => match[0].toLowerCase()))];
+    ].map((match) => match[0].toLowerCase()))]
+      .filter((literal) => !isNeutralAlphaLiteral(literal));
     if (literals.length > 0) {
       findings.push({
         code: 'variant-color-literal',
-        message: `variant CSS introduces literal colors (${literals.join(', ')}); reuse profile CSS variables instead`,
+        message: `variant CSS introduces literal colors (${literals.join(', ')}); reuse profile CSS variables (or color-mix() with profile tokens) instead`,
       });
     }
   }
@@ -437,10 +451,11 @@ function solutionQualityReport({
 }
 
 /**
- * A visual archetype inherits both axes, so the declared diversity rule cannot
- * separate it from a ux option. This is the one place a rendered measurement is
- * required: a visual option that matches a ux option on every signature field
- * presents the same layout, whatever its markup says.
+ * A visual archetype inherits both UX axes, so the UX diversity rule cannot
+ * separate it from a ux option, nor verify that two visual options look
+ * distinct on screen. This is the one place a rendered measurement is required:
+ * a visual option matching a ux option (or another visual option) on every
+ * signature field presents the same layout, whatever its markup says.
  */
 function visualOverlapFindings(archetypes, signatures) {
   const findings = [];
@@ -448,16 +463,34 @@ function visualOverlapFindings(archetypes, signatures) {
   if (archetypes.length !== signatures.length) return findings;
   const same = (left, right) => left && right
     && Object.keys(left).every((key) => left[key] === right[key]);
+  // The signature measures layout only. A direction invented for the run can
+  // differ from a peer through a drawn object or colour the signature cannot
+  // see, so its overlap is a warning for the design review, not a block.
+  const invented = (entry) => entry.source === 'run';
+  // Two attention devices both keep the production layout on purpose and
+  // differ by the device they add, which the signature does not measure.
+  const bothDevices = (left, right) => isAttentionDevice(left) && isAttentionDevice(right);
+  const finding = (code, screen, message, pair) => (pair.some(invented)
+    ? { code, screen, severity: 'warning', message: `${message}. The layout signature cannot see a drawn object or colour; the design review decides whether the two read apart` }
+    : { code, screen, message });
   for (const [index, entry] of archetypes.entries()) {
     if (entry.mode !== 'visual') continue;
     for (const [other, peer] of archetypes.entries()) {
-      if (other === index || peer.mode !== 'ux') continue;
-      if (same(signatures[index], signatures[other])) {
-        findings.push({
-          code: 'visual-archetype-overlap',
-          screen: index + 1,
-          message: `screen ${index + 1} (${entry.id}) renders the same layout signature as screen ${other + 1} (${peer.id}); a visual option must read differently from every ux option`,
-        });
+      if (other === index) continue;
+      if (peer.mode === 'ux' && same(signatures[index], signatures[other])) {
+        findings.push(finding(
+          'visual-archetype-overlap',
+          index + 1,
+          `screen ${index + 1} (${entry.id}) renders the same layout signature as screen ${other + 1} (${peer.id}); a visual option must read differently from every ux option`,
+          [entry, peer],
+        ));
+      } else if (peer.mode === 'visual' && other > index && !bothDevices(entry, peer) && same(signatures[index], signatures[other])) {
+        findings.push(finding(
+          'visual-peer-overlap',
+          other + 1,
+          `screen ${other + 1} (${peer.id}) renders the same layout signature as screen ${index + 1} (${entry.id}); each visual option must read differently on screen`,
+          [entry, peer],
+        ));
       }
     }
   }

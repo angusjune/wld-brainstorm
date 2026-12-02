@@ -1,0 +1,68 @@
+{
+  "message": "9月16日要还 ¥537.20，额度里还有 ¥55000 可以接着借。",
+  "directions": [
+    {
+      "id": "calendar-leaf",
+      "name": "日历撕页",
+      "object": "A single tear-off desk-calendar leaf: a bounded sheet with a bound header strip and a perforated edge, carrying the due day as its numeral and the amount due printed on the same leaf.",
+      "reason": "It says the message because a calendar leaf is the one object whose whole job is to be a day, so the date is read as the shape itself and the amount due is read as what is written on that day; borrowing sits outside the leaf, so it is plainly a separate thing that is still open.",
+      "breaks": "Production states the due date as a 14px label inside a list row. Here the day numeral 16 is set at 144px (about 10x), the largest glyph on the screen by a factor of 3 over the next one; every other text stays at production size.",
+      "moves": [
+        "Build one leaf about 240px wide with a 4:5 width-to-height ratio, one surface step away from the page, with a header strip about 36px tall reading 9月 and a perforated or bound edge along that strip (5 to 7 punched holes or a dashed tear line).",
+        "Set the numeral 16 at 144px in the number font, weight 500; nothing else on the screen exceeds 44px.",
+        "Inside the same leaf, under the numeral, set 应还 at 14px semibold and ¥537.20 at 44px; the leaf holds exactly these 3 things plus the header.",
+        "Show 1 or 2 further leaf edges behind it, each offset 4px, so it reads as a pad and not as a card.",
+        "Keep borrowing as one compact unit outside the leaf: the 84px gold 借钱 circle beside 预估可借 ¥55000 (20px) and 总额度 ¥60000 (12px) in a single row; 提前还清借款 1 笔 stays a 14px row.",
+        "Tapping the leaf opens 本期应还; tapping the gold circle starts borrowing."
+      ],
+      "avoid": "A normal white card with a 60 to 80px date in it. If the numeral is not unmistakably the biggest thing by 3x, or the leaf has no bound edge, this collapses into a restyled row."
+    },
+    {
+      "id": "rim-docked-disc",
+      "name": "大圆盘挂小圆",
+      "object": "One large disc that holds the repayment, with the gold 借钱 circle docked onto its rim like a smaller body biting into a larger one.",
+      "reason": "It says the message because a closed circle has one centre and nowhere else for the eye to go, so what is due and when is the only thing inside it, while the gold circle overlapping the rim shows borrowing is still attached and reachable without sharing the centre.",
+      "breaks": "Production's only round object is the 84px gold button and the repayment is a 44px-tall row. Here the repayment lives in a disc 280px in diameter (3.3x the button, about 75% of the frame width); the gold circle stays exactly 84px.",
+      "moves": [
+        "Draw one disc 280px in diameter, one surface step away from the page, with a 0.5px edge or the card shadow so its boundary is unmistakable.",
+        "Inside the disc put only 9月16日应还 (14px semibold) and ¥537.20 (44px, weight 500), optically centred as a pair; at most 1 more 12px line.",
+        "Dock the 84px gold 借钱 circle on the rim so that about one third of its diameter (28px) overlaps the disc, with a 4px ring of page colour around it so it reads as a separate body.",
+        "Attach 预估可借 ¥55000 (20px) and 总额度 ¥60000 (12px) to the gold circle as its own label pair, outside the disc, within 12px of the circle.",
+        "Keep 提前还清借款 1 笔 as a single 14px row, visually quieter than both circles.",
+        "Tapping the disc opens 本期应还; tapping the gold circle starts borrowing."
+      ],
+      "avoid": "A 160 to 200px circle sitting in a centred column above loose rows, or a progress ring. The disc must be big enough to be the page's silhouette, and it must not turn into a countdown dial."
+    },
+    {
+      "id": "tabbed-folders",
+      "name": "双层档案夹",
+      "object": "Two file folders standing one behind the other, each with a protruding index tab: the front folder is this period's repayment, the rear folder is the credit that can still be borrowed.",
+      "reason": "It says the message because a folder in front is what you are dealing with now and a tab sticking up behind it is something you still have, so the order of the two folders is the order of the two facts, and both tabs are legible at once.",
+      "breaks": "Production floats a 315px card of about 96px (roughly 13% of the body) on a flat white page. Here the two folders are full-bleed at 375px and together fill 100% of the body below the rate bar; the front folder covers the rear one except for a 72px strip.",
+      "moves": [
+        "Build 2 folders, each 375px wide with a 16px radius on the free corners and an index tab about 120px wide and 32px tall growing out of its edge; the 2 tabs sit on opposite sides so neither hides the other.",
+        "Front folder: tab reads 9月16日应还; its body carries ¥537.20 at 44px, an outline 还款 pill, and the 提前还清借款 1 笔 row. Leave the rest of the folder calm, with no added rows.",
+        "Rear folder: only its tab and a 72px strip show. The strip carries 预估可借, ¥55000 at 20px, 总额度 ¥60000 at 12px, and a compact gold 借钱 pill, the only gold on the screen.",
+        "Separate the folders by one surface step plus the card shadow, so the overlap reads as depth and not as a divider.",
+        "Tapping the rear tab or strip swaps the order: the credit folder comes forward at full size with ¥55000 at 44px and the repayment folder becomes the 72px strip. Tapping the front body opens 本期应还."
+      ],
+      "avoid": "Two stacked cards with a 12px gap, or a segmented control with two panels. Without the protruding tabs and the real overlap it is just a list of two rectangles."
+    },
+    {
+      "id": "cut-out-piece",
+      "name": "挖出的一块",
+      "object": "One slab standing for the credit limit, with a piece cut out of it and lifted slightly away: the lifted piece is the money already borrowed and carries what is due, the slab that remains is what can still be borrowed.",
+      "reason": "It says the message because the piece visibly belongs to the hole it left, so the user sees that what is owed came out of the same limit and goes back when repaid, while the much larger remaining slab is still there to borrow from.",
+      "breaks": "Production shows the credit and the loan as 2 unrelated centred blocks 24px apart. Here they are 1 slab 335px wide with a 200x120px piece cut from it (60% of its width, about 40% of its height) and displaced 12px from its notch.",
+      "moves": [
+        "Draw the slab 335px wide and about 300px tall, one surface step from the page, with a 200x120px notch removed from one corner so the slab is an L, not a rectangle; round the inner corner of the notch at 12px.",
+        "Draw the piece at exactly the notch's size and corner radii, on the lighter surface with the card shadow, shifted 12px diagonally out of the notch so an even gap shows along the 2 cut edges.",
+        "On the piece: 9月16日应还 at 14px semibold and ¥537.20 with a 20px ¥ and 44px digits. Nothing else.",
+        "On the slab: 预估可借, ¥55000 at 44px, 总额度 ¥60000, and the 84px gold 借钱 circle, all at production size.",
+        "Keep 提前还清借款 1 笔 as one 14px row attached to the slab's edge nearest the piece.",
+        "Tapping the piece opens 本期应还; tapping the gold circle starts borrowing. The cut is not a proportional chart: do not size it to 5000 of 60000."
+      ],
+      "avoid": "A card nested inside a bigger card, or a card overlapping another card's corner. The notch must be a real absence in the slab with matching contours, or the relationship disappears."
+    }
+  ]
+}

@@ -63,11 +63,13 @@ Production-accurate HTML in `profile/screens/`, exported from Figma. **This tabl
 
 **Trustworthy, Simple, Calm.** The interface should inspire financial confidence through restraint — never pressure, never overwhelm. Text is concise and factual; the tone is neutral and informative, not promotional. The brand speaks quietly but clearly.
 
-**Visual tone:** clean, minimal, and warm. The design lives in a narrow palette — white surfaces, a light grey background, and a single gold accent reserved for primary actions. Text hierarchy is achieved through opacity (0.9 / 0.5 / 0.35), not competing colors. Light mode only.
+**Business goal:** 微粒贷 earns when users borrow. On the home screen the credit still available and the 借钱 action stay the easiest things to find, including when a loan is active; what is due is shown clearly beside them, not in their place. The overdue state is the exception: there repayment leads. Guide, never pressure.
+
+**Visual tone:** clean, minimal, and warm. White surfaces, a light grey background, and gold for primary actions carry most of the screen, but the product is not grey and gold alone. Production spends its other colours in small areas: orange for an offer's text or tag (`--wld-emphasis-500` / `--wld-promo-500`), blue for links, tracks and selected outlines (`--wld-info-*`), green and red for status, dark navy for a header band (`--wld-header-bg`). A screen drawn only in greys and gold reads as a wireframe, and so does one large grey shape; a screen tinted everywhere reads as decorated. The page background stays plain, as production has it, with no added tint, gradient or texture. A faint tint (a cool blue-white, or white warming to peach in one corner as on the offer cards) is the exception, for a single large drawn surface that would otherwise be a grey block. Text hierarchy is achieved through opacity (0.9 / 0.5 / 0.35), not competing colors. Light mode only.
 
 **References:** WeChat native UI; Apple's iOS design language — whitespace, system fonts, information density balance.
 
-**Anti-references:** flashy lending apps (red/orange urgency colors, countdown timers, gamified rewards, aggressive promo banners); traditional banking UIs (dense data tables, corporate gradients, stiff formal layouts); anything that creates artificial urgency or emotional pressure around borrowing.
+**Anti-references:** flashy lending apps (red/orange urgency colors, countdown timers, gamified rewards, aggressive promo banners); traditional banking UIs (dense data tables, corporate gradients, stiff formal layouts).
 
 ### 视觉参考
 
@@ -76,6 +78,7 @@ Production-accurate HTML in `profile/screens/`, exported from Figma. **This tabl
 - **个人中心：** 学习标签、金额、圆形操作之间的比例关系，以及单一焦点如何在安静的背景上成立。留白应服务当前任务，无须照搬其高度。
 - **输入金额：** 学习金额输入、优惠、设置行三个信息层级；行内左侧标签与右侧值形成稳定的对齐节奏。
 - **收银台：** 学习金额摘要与支付方式的主次关系，以及选中、未选中选项的清晰区别。卡片和图标的细节可借鉴，操作位置按当前构图判断。
+- **色彩：** 留意金色之外的用色：橙色的优惠文字与标签、蓝色的滑杆轨道和选中描边、绿色与橙红色的活动横幅、优惠卡片角落很淡的暖色渐变。这些颜色面积小、各有用途，页面因此完整而不沉闷；页面背景保持干净，不额外添加渐变、色调或纹理。
 
 这张图提供视觉尺度和组件关系的依据；页面事实仍以本次任务的主模板和用户要求为准。
 
@@ -84,7 +87,7 @@ Production-accurate HTML in `profile/screens/`, exported from Figma. **This tabl
 Production templates establish the product's visual vocabulary, not a fixed layout for every exploration. Preserve real data, required actions/navigation, disclosures, brand identity anchors, and the calm, trustworthy tone. The sizes, spacing, surfaces, CTA placements, and component treatments below are production defaults: adapt them together when a direction benefits, while preserving legibility, clear states, and usable tap targets. Use scoped CSS rather than changing the source tokens or components.
 
 1. **Every screen should have an action** — the gold accent is the single most powerful visual element. Generally, reserve it for exactly one primary CTA per screen; all other actions use secondary or outline styles. But this rule can be broken if there's a strong reason.
-2. **Hierarchy through opacity, not color** — three opacity levels on black (0.9 / 0.5 / 0.35) create the reading order. Avoid colored text except links (`--wld-info-500`) and promotional highlights (`--wld-emphasis-500` / `--wld-promo-500`).
+2. **Hierarchy through opacity, not color** — three opacity levels on black (0.9 / 0.5 / 0.35) create the reading order. Avoid colored text except links (`--wld-info-500`) and promotional highlights (`--wld-emphasis-500` / `--wld-promo-500`). This rule is about text: surfaces, tags, icons and tracks may carry the palette's other colours in small areas or as faint tints.
 3. **Earn every pixel** — use visual treatment to support hierarchy, comprehension, and a calm character. Remove redundant copy and competing emphasis. Concise text should still explain what the user needs to know.
 4. **WeChat-native context** — mockups keep the presentation-only preview chrome; users should never feel they've left WeChat.
 5. **Calm information density** — enough whitespace to feel calm, enough information to feel confident: 20px card padding, 12px section gaps, 20px page margins. Never cram; never leave screens feeling empty.

@@ -35,9 +35,10 @@ brainstorm/
 - `assets/frame.css`：展示框架、手机 mockup、gallery 和 reset；由预览服务自动链接，不要复制进生成页面。
 - `assets/live-reload.js`：浏览器端 SSE 热更新客户端；由预览服务注入。
 - `assets/annotate.js`：浏览器端点选批注客户端；由预览服务注入。
-- `references/archetypes.json`：三方案发散的机器可读 archetype 目录与多样性规则；`workflow.mjs prepare` 直接读取并强制执行。产品档案可用 `profile/quality/archetypes.json` 按 id 合并覆盖，但不得重新声明 axes 词表。
-- `references/solution-archetypes.md`：说明该目录如何运作，以及 caption 格式。
-- `references/design-review.md`：渲染后的整组差异、整屏构图和元素细节评审；复用一次修稿机会。
+- `references/archetypes.json`：方案发散（默认三方案，按需可调整）的机器可读 archetype 目录与多样性规则（含 UX 双轴与视觉正交 `visualAxes`）；`workflow.mjs prepare` 基于种子滚动（支持 `--register` / `--reroll`）直接读取并强制执行。产品档案可用 `profile/quality/archetypes.json` 按 id 合并覆盖，但不得重新声明 `axes` 或 `visualAxes` 词表。
+- `references/solution-archetypes.md`：说明该目录、种子滚动、重摇机制以及 caption 格式。
+- `references/direction-invention.md`：多方案 stage 的默认做法——parent 为当前页面、当次运行即时构思方向（一秒信息、有形物件、理由、打破的一个惯例及数值），写入 run 目录并用 `prepare --directions` 传入。默认是三方案的混合方案集：`--conventional 2` 让前两个方案从目录的 `signal` archetype 中滚出：各自保持生产页面原样，加一个不同的常规引导手段（`callout` 气泡、`status-tag` 标签或 `notice-strip` 提示条）指向需求关注的内容，可直接落地；第三个方案为构思出的实验方向。构思出的方向只随 run 保存，不得写回 skill 或产品档案；全部从目录滚动只是未提供方向文件时的回退。
+- `references/design-review.md`：独立盲审评审协议（隔离上下文、仅看无 caption 盲拍图 `*.blind.png`），输出结构化处置结论与 `keep` 差异保护约束；复用一次修稿机会。
 - `references/setup-profile.md`：维护者完整新建或替换内置产品档案时使用的逐步交互向导；用户工作区的复制与增量模板由同级 `setup-profile` Skill 负责。
 - `profile/PROFILE.md`：产品档案入口；frontmatter 给脚本读，正文给 Agent 读。
 - `profile/branches/`：可选的产品专属 Step 5 分支；必须在 `PROFILE.md` 的 Branches 表中声明。
@@ -54,8 +55,8 @@ brainstorm/
 
 | 路径 | 职责 | 何时修改 |
 |---|---|---|
-| `scripts/serve-preview.cjs` | 启动本地预览服务；选择固定工作区 seam 或内置档案，创建可追溯的 run 目录、挂载 `/assets/`、`/profile/`、`/platform/`，展开 `<preview-chrome>`，注入展示样式、热更新和点选批注客户端，并记录会话事件。 | 修改档案选择、预览协议、挂载点、平台外壳展开或会话生命周期时。 |
-| `scripts/workflow.mjs` | 按 stage 生成隔离 worker brief、分角色权威来源和只读页面语料，记录选定方向的紧凑 handoff、组装规范页面、执行终端/浏览器契约，并写 usage report。 | 修改生成上下文、scaffold、handoff、硬性不变量或计量协议时。 |
+| `scripts/serve-preview.cjs` | 启动本地预览服务；选择固定工作区 seam 或内置档案，创建可追溯的 run 目录、挂载 `/assets/`、`/profile/`、`/platform/`，展开 `<preview-chrome>`，注入展示样式、热更新和点选批注客户端，通过 `/look/` 提供单方案渲染页，并记录会话事件。 | 修改档案选择、预览协议、挂载点、平台外壳展开或会话生命周期时。 |
+| `scripts/workflow.mjs` | 按 stage 生成隔离 worker brief（多方案时每个方案一份）、分角色权威来源和只读页面语料，用 `shown` 列出项目内已展示过的方向，用 `look` 为制作中的 worker 单独渲染一个方案，记录选定方向的紧凑 handoff、组装规范页面、执行终端/浏览器契约，并写 usage report。 | 修改生成上下文、scaffold、handoff、硬性不变量或计量协议时。 |
 | `scripts/acknowledge-annotations.cjs` | 在 Agent 应用批注后显式确认本轮实际读取到的最后一个 ID；文件写入本身不会消费批注。 | 修改批注 pending/consumed 协议时。 |
 | `scripts/run-qa-gate.mjs` | 对生成 HTML 跑确定性通用检查，并按约定加载可选的 `profile/quality/rules.mjs`。 | 新增所有产品都成立的机械规则时；产品规则不要写进这里。 |
 | `scripts/report-session-telemetry.mjs` | 汇总某次会话的 `session-events.jsonl`，输出生成、QA、预览等阶段耗时。 | 遥测 schema 或分析指标变化时。 |
@@ -65,12 +66,21 @@ brainstorm/
 | `scripts/lib/run-directory.cjs` | 校验人类可读的 run label，以本地时间生成唯一 run 目录，并声明工作区输出目录名。 | 修改 run 路径、命名或碰撞规则时。 |
 | `scripts/lib/profile-selection.cjs` | 实现唯一的产品档案选择 seam：存在的工作区 `wld-design-profile/` 优先并返回完整性诊断；支持用户明确选择内置 `profile/`。 | 修改固定 seam 的诊断、内置覆盖或服务集成时。 |
 | `scripts/lib/workflow-contract.cjs` | 共享 workflow 路径、context manifest、fragment assembly、静态契约和 Codex JSONL usage 解析。 | 修改 workflow schema 或确定性检查时。 |
+| `scripts/lib/worker-brief.cjs` | 生成整个 stage 的 brief 与每个方案各自的 brief，包含 craft floor 和“边看边做”的方法；不是独立 CLI。 | 修改 worker 的机械契约或制作方法时。 |
+| `scripts/lib/look.cjs` | `workflow.mjs look` 的实现：把一个方案单独组装到 workflow state、通过预览服务渲染、截取 2 倍手机截图，并返回该方案的机械检查结果。 | 修改 worker 的渲染反馈时。 |
+| `scripts/lib/option-styles.cjs` | 多方案 stage 中每个方案独立的样式 fragment：组合样式，并检查每条规则都限定在该方案的根 class 之下。 | 修改方案样式的拆分或作用域规则时。 |
+| `scripts/lib/directions.cjs` | 读取并校验当次运行构思的方向文件（`prepare --directions`），转换为 workflow 使用的分配结构，并把目录滚出的常规方案排在构思方向之前组成混合方案集；不是独立 CLI。 | 修改方向文件的 schema 或校验时。 |
+| `scripts/lib/stage-assignment.cjs` | 决定多方案 stage 的方向分配：全部目录滚动、全部当次构思，或混合方案集（`--conventional <n>` 个贴近生产的目录方案在前，其余为构思方向），并校验相关参数组合；不是独立 CLI。 | 修改混合方案集规则或 `prepare` 的方向参数时。 |
+| `scripts/lib/shown-history.cjs` | 汇总已展示过的方向：同一 stage/run 内供 `--reroll` 排除，跨项目所有 run 供 `workflow.mjs shown` 列出。 | 修改重摇排除或已展示记录时。 |
+| `scripts/lib/prepared-stage.cjs` | 读取已 prepare 的 stage、校验来源未变并运行 QA gate；供各后续命令共用。 | 修改 stage 加载或来源完整性校验时。 |
 | `scripts/lib/browser-contract.cjs` | 用本地 Chrome DevTools 协议检查真实渲染、溢出、chrome 展开、异常和截图。 | 修改浏览器终端契约时。 |
 | `scripts/tests/qa-gate.mjs` | 校准 QA fixtures，并要求所有生产模板零 error。 | 修改 QA gate、产品规则或模板时。 |
 | `scripts/tests/session-telemetry.mjs` | 用真实预览服务、文件监听、HTTP 和 QA CLI 做遥测集成测试。 | 修改预览或遥测链路时。 |
 | `scripts/tests/annotations.mjs` | 用真实预览服务、HTTP、文件监听和确认 CLI 校验点选批注链路。 | 修改批注客户端、接口或 pending/consumed 协议时。 |
 | `scripts/tests/run-directory.mjs` | 校验 run label、时间戳、输出 seam 和同秒碰撞规则。 | 修改 run 路径或命名规则时。 |
-| `scripts/tests/workflow.mjs` | 用真实预览服务和 Chrome 校验 prepare → fragment edit → assemble → drift/legal/browser validate → report 的端到端契约。 | 修改生产 workflow 时。 |
+| `scripts/tests/workflow.mjs` | 用真实预览服务和 Chrome 校验 prepare → fragment edit → look → assemble → drift/legal/browser validate → report 的端到端契约。 | 修改生产 workflow 时。 |
+| `scripts/tests/directions.mjs` | 校验方向文件的读取与校验，以及跨 run、跨重摇的已展示记录。 | 修改方向文件 schema 或已展示记录时。 |
+| `scripts/tests/option-styles.mjs` | 校验方案样式作用域检查（选择器列表、嵌套 at-rule、注释与字符串）。 | 修改方案样式作用域规则时。 |
 
 ### 产品工具
 

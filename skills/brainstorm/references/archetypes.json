@@ -8,13 +8,16 @@
     "commitment": ["focal", "inline", "pinned", "deferred"]
   },
 
+  "visualAxes": ["surface", "spacing", "typography", "emphasis", "grouping", "signal"],
+
   "rules": {
     "_comment": "Declared, not measured. Checked before generation starts, from this file alone.",
     "appliesToMode": "ux",
     "focus": "distinct-across-all",
     "commitment": "at-least-two-distinct",
-    "_rationale": "focus must differ for every pair. commitment needs only two distinct values across the set, so one option may carry its difference on focus alone. Without that slack, a screen whose usable commitment values are {inline, pinned, deferred} has exactly three for exactly three options, and the third comes out contrived.",
-    "_visualExemption": "A 'visual' archetype inherits both axes from the baseline and is exempt. Visual-mode invariants govern it instead."
+    "visualAxis": "distinct-across-all",
+    "_rationale": "focus must differ for every pair of ux options. commitment needs at least two distinct values across ux options so multi-option sets keep slack. visual archetypes inherit ux axes and must each take a distinct visualAxis when multiple visual options appear; signal archetypes are exempt, since two of them are two different attention devices.",
+    "_visualExemption": "A 'visual' archetype inherits focus and commitment from the baseline and differentiates along visualAxis plus rendered layout signature."
   },
 
   "archetypes": [
@@ -126,6 +129,7 @@
       "name": "Quiet / native",
       "mode": "visual",
       "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "surface",
       "intent": "Recede toward the platform's own defaults; let content carry the hierarchy alone. Reads sparse and flat.",
       "moves": [
         "Collapse cards into a single continuous surface separated by the profile's hairline divider.",
@@ -140,6 +144,7 @@
       "name": "Premium / spacious",
       "mode": "visual",
       "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "spacing",
       "intent": "Give the focal content room so it reads as considered rather than crowded.",
       "moves": [
         "Increase the space around the focal element more than anywhere else, so the ratio itself creates the hierarchy.",
@@ -154,13 +159,90 @@
       "name": "Data-forward",
       "mode": "visual",
       "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "typography",
       "intent": "Let the numbers, dates and terms set the visual rhythm instead of the containers around them.",
       "moves": [
         "Raise the numeric values a step in the type scale and drop their labels a step.",
-        "Align numbers on a shared edge so they form a readable column.",
+        "Align numbers on a shared edge with tabular numerals so they form a readable column.",
         "Strip container decoration that competes with the values it holds."
       ],
       "avoid": "Turning the screen into a table. Density is the goal; a grid of borders is not.",
+      "requires": {}
+    },
+    {
+      "id": "tonal-contrast",
+      "name": "Tonal / focal band",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "emphasis",
+      "intent": "Anchor the eye with one tonal surface band while secondary content recedes cleanly onto the base canvas.",
+      "moves": [
+        "Give the focal region a distinct tinted or elevated surface token so it owns the first glance without extra borders.",
+        "Unbox secondary rows onto the base canvas so only one surface competes for attention.",
+        "Tint supporting labels on the focal band from that band's foreground rather than muted flat gray."
+      ],
+      "avoid": "Coloring every section equally. One focal band creates contrast; three colored boxes cancel each other out.",
+      "requires": {}
+    },
+    {
+      "id": "grouped-rhythm",
+      "name": "Grouped rhythm",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "grouping",
+      "intent": "Replace uniform gaps and heavy outlines with unmistakable tight-group vs. generous-break spacing rhythm.",
+      "moves": [
+        "Tighten internal spacing between a label, its value, and its immediate action so they read as one locked unit.",
+        "Double the vertical break between unrelated clusters so proximity does the grouping work instead of nested boxes.",
+        "Place more space above each section heading than below it so every heading visually binds to what follows."
+      ],
+      "avoid": "Using the same vertical gap between every block. Equal rhythm destroys grouping.",
+      "requires": {}
+    },
+    {
+      "id": "callout",
+      "name": "Callout",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "signal",
+      "intent": "The production screen stays as it is; one small bubble with a pointer sends the eye to the thing the request is about.",
+      "moves": [
+        "Leave the production structure, components, sizes and surfaces unchanged.",
+        "Anchor one bubble or popover to the element the request names, with its pointer touching that element. It holds one short line built from values already on the screen.",
+        "Use the profile's own bubble or tooltip treatment where it has one; otherwise a small surface in one profile colour that reads as a layer above the screen.",
+        "Place it where it covers nothing the user needs and does not sit between the primary action and its subject."
+      ],
+      "avoid": "Restyling the screen around the bubble, a second bubble, or a bubble that repeats its target word for word.",
+      "requires": {}
+    },
+    {
+      "id": "status-tag",
+      "name": "Status tag",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "signal",
+      "intent": "The production screen stays as it is; one tag on the element the request is about states the fact that matters now.",
+      "moves": [
+        "Leave the production structure, components, sizes and surfaces unchanged.",
+        "Attach one tag or badge to the row, label or value the request names: a few characters, in the profile's own tag component and a profile status or emphasis colour.",
+        "Let the tag state something its row does not already say in words, such as how soon, how many, or which one; when the fact has a degree, put the number in the tag."
+      ],
+      "avoid": "Tags on several rows, a tag that repeats its own label, or restyling the row the tag sits on.",
+      "requires": {}
+    },
+    {
+      "id": "notice-strip",
+      "name": "Notice strip",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "signal",
+      "intent": "The production screen stays as it is; one single-line strip attached to the group the request is about carries the fact the user should not miss.",
+      "moves": [
+        "Leave the production structure, components, sizes and surfaces unchanged.",
+        "Add one strip of a single line, attached to the edge of the group it concerns so it reads as part of that group, in a faint tint of one profile status or information colour with a small leading icon from the profile's set.",
+        "Build its line from values already on the screen, and give it a chevron only when the group it belongs to already leads somewhere."
+      ],
+      "avoid": "A full-width banner detached from its group, alarm colouring for an ordinary fact, or a strip of more than one line.",
       "requires": {}
     }
   ]

@@ -1,7 +1,7 @@
 interface:
   display_name: "Brainstorm 方案头脑风暴"
   short_description: "生成探索交互设计方案"
-  default_prompt: "$brainstorm 为现有页面探索三种不同的信息层级方案"
+  default_prompt: "$brainstorm 为现有页面探索不同的信息层级方案"
   icon_small: "assets/icon-brainstorm.svg"
   icon_large: "assets/icon-brainstorm.svg"
   brand_color: "#456CE6"

@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "archetypes": [
+    {
+      "id": "numeral-as-screen",
+      "name": "Numeral as the screen",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "typography",
+      "intent": "Breaks one production habit, far: the 44px amount ceiling. The focal numeral is the composition itself, not a value inside a layout. Everything else still holds: light mode, profile palette tokens, the number font, unchanged copy.",
+      "moves": [
+        "Set the focal numeral of the option the user is continuing at 150-190px in the profile number font, weight 500, tight tracking. It may run to the screen edge.",
+        "Hold every other piece of text at 12-15px, so the largest-to-next size ratio is at least 8x. No intermediate sizes.",
+        "No card, border, tint or shadow around the numeral: it stands on the bare page surface.",
+        "The other option is one quiet text row, not a second block."
+      ],
+      "avoid": "A numeral under 150px. At 60-90px this is the production screen with a bigger number, which is not this direction.",
+      "requires": {}
+    },
+    {
+      "id": "accent-as-field",
+      "name": "Accent as a field",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "emphasis",
+      "intent": "Breaks one production habit, far: the accent appearing only as a button. The accent token becomes a surface the content lives on. Everything else still holds: light mode, profile palette tokens, unchanged copy, primary text colour on the accent.",
+      "moves": [
+        "Fill one continuous region with the profile accent token, flat, edge to edge, no border, no gradient, no shadow: 40-50% of the screen height.",
+        "The focal content of the continued option sits directly on that field in the primary text colour. Labels on the field are tinted from the primary text colour, never grey.",
+        "The one primary action inverts so it stays the single strongest control: primary-text-colour fill with accent-coloured label.",
+        "Below the field the page is bare surface: no card, no tint, no second coloured element anywhere on the screen."
+      ],
+      "avoid": "A tinted or pale-accent card with rounded corners. That is a highlighted card, which is the production habit this direction exists to break.",
+      "requires": {}
+    },
+    {
+      "id": "signature-shape-grown",
+      "name": "Signature shape, grown",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "surface",
+      "intent": "Breaks one production habit, far: rectangles as the only container. The product's own signature shape, the accent circle of the home action, grows until it is the container. Everything else still holds: light mode, profile palette tokens, unchanged copy.",
+      "moves": [
+        "Draw one accent circle 230-270px in diameter that holds the continued option's label, numeral and action together. The whole circle is the tap target.",
+        "Show the other option as a second, smaller circle (96-120px), outlined or bare-surface, touching or overlapping the large one so the two read as one figure.",
+        "No rectangular card, row or divider anywhere in the content area.",
+        "Place the figure off the vertical centre line so the composition is asymmetric."
+      ],
+      "avoid": "Circles sitting inside cards, or two equal circles side by side. The size difference is the hierarchy.",
+      "requires": {}
+    },
+    {
+      "id": "stacked-sheets",
+      "name": "Stacked sheets",
+      "mode": "visual",
+      "axes": { "focus": "inherit", "commitment": "inherit" },
+      "visualAxis": "grouping",
+      "intent": "Breaks one production habit, far: options laid out flat, side by side or in a list. The options are physical sheets stacked in depth, and the continued one is on top. Everything else still holds: light mode, profile palette tokens, unchanged copy.",
+      "moves": [
+        "Make each option a full-width sheet with a large radius. The continued option is the front sheet; the other sits behind it, 8% smaller, showing only a 44-56px strip that carries its label and value.",
+        "Tapping the visible strip brings that sheet to the front. Wire it with a pure-CSS radio so it works.",
+        "Depth comes from overlap and one soft neutral shadow under the front sheet only. No tint is needed to say which is selected: position says it.",
+        "Anchor the stack to the lower half of the content area, close to the thumb, with the amount standing alone above it."
+      ],
+      "avoid": "Two cards with a gap between them. Without overlap this is a list.",
+      "requires": {}
+    }
+  ]
+}

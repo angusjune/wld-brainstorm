@@ -289,6 +289,10 @@ const STATIC_MOUNTS = [
   ...(PLATFORM_DIR ? [{ prefix: '/platform/', dir: PLATFORM_DIR }] : []),
 ];
 
+// `/look/<stage>/<file>.html`: both segments are plain names, so the route
+// cannot leave the stage's looks directory.
+const LOOK_ROUTE = /^\/look\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-z0-9][a-z0-9.-]*\.html)$/;
+
 // --- Helper script injection ---
 function helperScript(screenBasename) {
   return `
@@ -301,7 +305,9 @@ window.__BRAINSTORM_SCREEN_FILE = ${JSON.stringify(screenBasename)};
 `;
 }
 
-function injectHelper(html, screenBasename) {
+// Expands preview chrome and links the frame styles: everything a page needs
+// to render, without the live-reload and annotation clients.
+function injectFrame(html) {
   html = expandChrome(html, CHROME_MARKUP);
   // Inject the pack's chrome styles + preview-frame stylesheet before </head>
   // (or before <body> as fallback).
@@ -313,6 +319,11 @@ function injectHelper(html, screenBasename) {
       html = html.replace('<body', headTags + '\n<body');
     }
   }
+  return html;
+}
+
+function injectHelper(html, screenBasename) {
+  html = injectFrame(html);
   // Inject helper script before </body> or at the end
   const helper = helperScript(screenBasename);
   if (html.includes('</body>')) {
@@ -434,6 +445,22 @@ const server = http.createServer((req, res) => {
       res.end(fs.readFileSync(filePath));
       return;
     }
+  }
+
+  // --- Serve look pages: one option rendered alone for its authoring worker ---
+  // They live in workflow state, not SCREEN_DIR, so a look never becomes the
+  // newest screen or reloads the page the user has open.
+  const look = pathname.match(LOOK_ROUTE);
+  if (look) {
+    const lookFile = path.join(STATE_DIR, 'workflow', 'stages', look[1], 'looks', look[2]);
+    if (!isReadableFile(lookFile)) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(injectFrame(fs.readFileSync(lookFile, 'utf8')));
+    return;
   }
 
   // --- Serve screen files ---

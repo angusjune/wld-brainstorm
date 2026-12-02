@@ -98,6 +98,22 @@ const literalColor = solutionQualityFindings({
 });
 assert.ok(literalColor.some((finding) => finding.code === 'variant-color-literal'));
 
+const neutralAlphaAllowed = solutionQualityFindings({
+  sourceContent: source,
+  screens: [
+    screen(['decision-summary', 'performance-evidence', 'risk-evidence']),
+    screen(['risk-evidence', 'decision-summary', 'performance-evidence']),
+  ],
+  styles: `.brainstorm-option-1 .decision-summary {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    border-top: 1px solid rgba(255, 255, 255, 0.35);
+    background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+  }`,
+  brandMode: 'preserve',
+  knownCssVariables: ['--brand-primary'],
+});
+assert.deepEqual(neutralAlphaAllowed, []);
+
 const brandExploration = solutionQualityFindings({
   sourceContent: source,
   screens: [
