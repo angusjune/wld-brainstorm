@@ -1,5 +1,25 @@
 # wld-brainstorm
 
+## 2.2.0
+
+### Minor Changes
+
+- Invent the experimental direction per run and build each option by looking at it.
+  
+  Options built blind read as rough mock-ups, and a stored catalog can only repeat forms
+  already thought of. Each option now gets its own worker that renders its screen and looks
+  at it while authoring, and the parent invents the experimental direction for that screen
+  in that run (`references/direction-invention.md`).
+  
+  The default set is three options: two conventional ones, each the production screen plus
+  one attention device, and one invented. Experiments alone were too unconventional to ship,
+  and a restyle alone did not answer the request. A shown-history list rejects options that
+  repeat what was already shown, and design review gains the rules learned from nine rounds
+  of designer verdicts.
+  
+  Research notes 01–05 in `docs/research/` record the trials and the verdicts behind these
+  rules.
+
 ## 2.1.0
 
 ### Minor Changes
